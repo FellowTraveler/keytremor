@@ -86,6 +86,8 @@ class Sensor:
             cut = len(data) - len(data) % size
             rest = data[cut:]
             r = imu.parse_bin(data[:cut])
+            if not len(r):  # a short read: indexing b["t_ns"][-1] would kill this thread
+                continue
             with self.lock:
                 b = np.concatenate([self.buf[name], r])
                 keep = int(b["t_ns"][-1]) - int(BUFFER_S * 1e9)
@@ -462,8 +464,21 @@ class Game:
             return None
 
 
+LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+MAX_BODY = 64 * 1024
+
+
 def make_handler(game: Game):
     class Handler(BaseHTTPRequestHandler):
+        def _local(self) -> bool:
+            # DNS rebinding: a remote page can resolve its own name to 127.0.0.1, so the
+            # Host header, not the socket, is what proves the request targets us
+            host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+            if host not in LOCAL_HOSTS:
+                self._send(403, b"forbidden", "text/plain")
+                return False
+            return True
+
         def log_message(self, *a):  # quiet
             pass
 
@@ -476,6 +491,8 @@ def make_handler(game: Game):
             self.wfile.write(body)
 
         def do_GET(self):
+            if not self._local():
+                return
             path = self.path.split("?")[0]
             if path == "/api/stream":
                 return self._stream()
@@ -487,9 +504,16 @@ def make_handler(game: Game):
             self._send(200, f.read_bytes(), mimetypes.guess_type(f.name)[0] or "application/octet-stream")
 
         def do_POST(self):
+            if not self._local():
+                return
             if self.headers.get("Origin") not in (None, f"http://{self.headers.get('Host')}"):
                 return self._send(403, b"forbidden", "text/plain")  # only our own page may post
-            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                n = -1
+            if not 0 <= n <= MAX_BODY:
+                return self._send(413, b"too large", "text/plain")
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
             except json.JSONDecodeError:
@@ -555,8 +579,8 @@ def main(args) -> int:
     acc, _ = sensor.snapshot()
     if not sensor.alive() or len(acc) < 50:
         sensor.close()
-        print("the motion sensor gave no data. This needs an Apple Silicon MacBook (M2 or later);"
-              " try --sudo.", file=sys.stderr)
+        print("the motion sensor gave no data. This needs an Apple Silicon MacBook (tested on M5;"
+              " if yours is not detected, try --sudo and run bin/kt-imu --probe).", file=sys.stderr)
         return 1
     if args.skip_training:
         global CAL_MIN, CAL_MIN_S

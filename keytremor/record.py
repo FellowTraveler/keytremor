@@ -204,7 +204,11 @@ def session_layout(args, d: Path) -> str:
 
 
 def check_keytap() -> bool:
-    r = subprocess.run([str(KEYTAP), "--probe"], capture_output=True, text=True, timeout=10)
+    try:
+        r = subprocess.run([str(KEYTAP), "--probe"], capture_output=True, text=True, timeout=10)
+    except subprocess.TimeoutExpired:
+        print("kt-keytap --probe hung; check Input Monitoring for your terminal", file=sys.stderr)
+        return False
     if r.returncode == KEYTAP_DENIED:
         print(r.stdout + r.stderr, file=sys.stderr)
         return False

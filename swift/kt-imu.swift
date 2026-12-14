@@ -172,7 +172,10 @@ func stream(_ o: Options) -> Int32 {
     IOHIDDeviceRegisterInputReportCallback(dev, buf, kBufSize, cb, ctx)
     IOHIDDeviceScheduleWithRunLoop(dev, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
     let deadline = o.seconds > 0 ? Date().addingTimeInterval(o.seconds) : Date.distantFuture
-    while Date() < deadline {
+    // stdout may be a file (record), so SIGPIPE never comes if the caller is killed:
+    // being re-parented is the only sign that nobody will stop us
+    let parent = getppid()
+    while Date() < deadline && getppid() == parent {
         CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 0.5, false)
     }
     IOHIDDeviceClose(dev, IOOptionBits(kIOHIDOptionsTypeNone))

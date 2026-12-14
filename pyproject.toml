@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]  # PEP 639 license string
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -11,6 +11,15 @@ license = "MIT"
 requires-python = ">=3.11"
 authors = [{ name = "Kimi Kuc" }]
 dependencies = ["numpy", "scipy", "scikit-learn", "torch", "matplotlib"]
+
+[project.optional-dependencies]
+# mic level and CPU cost measurements of the defenses (keytremor/costs.py)
+research = ["psutil", "sounddevice"]
+test = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/ds-kimi/keytremor"
+Issues = "https://github.com/ds-kimi/keytremor/issues"
 
 [project.scripts]
 keytremor = "keytremor.cli:main"

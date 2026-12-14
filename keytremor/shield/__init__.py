@@ -98,6 +98,16 @@ def run_mode(args) -> int:
     if MODES[args.mode].needs_keys and not KEYTAP.exists():
         print(f"missing {KEYTAP}; run `make helpers`", file=sys.stderr)
         return 1
+    if not (paths.BIN / "kt-haptic").exists():
+        print(f"missing {paths.BIN / 'kt-haptic'}; run `make helpers`", file=sys.stderr)
+        return 1
+    # without Input Monitoring the key feed ends at once and sync/decoy would run
+    # "on" while firing nothing: refuse instead of giving false protection
+    if MODES[args.mode].needs_keys:
+        from keytremor import record
+
+        if not record.check_keytap():
+            return 3
     print(f"shield {args.mode}: tones {plan.motor_hz} Hz ({plan.source}); Ctrl-C to stop")
     running = Running(args.mode, log, seed=args.seed, plan=plan)
     try:

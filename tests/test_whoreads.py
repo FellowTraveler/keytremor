@@ -29,9 +29,15 @@ def test_default_selection_is_motion_only():
     assert len(whoreads.select(clients(), show_all=True)) > len(whoreads.select(clients(), False))
 
 
-def test_system_daemons_flagged():
+def test_system_daemons_flagged(monkeypatch):
+    monkeypatch.setattr(whoreads, "exe_path", lambda pid: whoreads.SYSTEM_PROCS["WindowServer"])
     procs = {c.process for c in clients() if c.system}
     assert "WindowServer" in procs
+
+
+def test_daemon_name_alone_is_not_trusted(monkeypatch):
+    monkeypatch.setattr(whoreads, "exe_path", lambda pid: "/tmp/locationd")
+    assert not any(c.system for c in clients())
 
 
 def test_diff_reports_open_and_close():

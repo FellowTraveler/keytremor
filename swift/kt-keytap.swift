@@ -71,7 +71,10 @@ func run(seconds: Double) -> Int32 {
     CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
     CGEvent.tapEnable(tap: tap, enable: true)
     let deadline = seconds > 0 ? Date().addingTimeInterval(seconds) : Date.distantFuture
-    while Date() < deadline { CFRunLoopRunInMode(.defaultMode, 0.5, false) }
+    // stdout may be a file (record), so SIGPIPE never comes if the caller is killed: a
+    // keyboard tap left running after its parent died would be a real keylogger
+    let parent = getppid()
+    while Date() < deadline && getppid() == parent { CFRunLoopRunInMode(.defaultMode, 0.5, false) }
     return 0
 }
 

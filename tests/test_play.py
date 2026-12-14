@@ -126,6 +126,11 @@ def test_server_rejects_cross_site_posts(play_env):
         with pytest.raises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(evil)
         assert e.value.code == 403
+        for path in ("/api/state", "/api/stream"):  # DNS rebinding: foreign Host header
+            rebound = urllib.request.Request(url + path, headers={"Host": "evil.example:80"})
+            with pytest.raises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(rebound)
+            assert e.value.code == 403
         assert urllib.request.urlopen(url + "/").read().startswith(b"<!DOCTYPE html>")
         with pytest.raises(urllib.error.HTTPError):
             urllib.request.urlopen(url + "/../../pyproject.toml")

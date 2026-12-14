@@ -104,16 +104,19 @@ final class DutyGuard {
     /// Returns the allowed duration in ms (0 = refused) and records it.
     func admit(_ ms: Double, at t: Double) -> Double {
         intervals.removeAll { $0.1 < t - kWindowS }
-        // Largest g <= want with onTime(t + g - window, t) + g <= limit (shrinking g can add past).
+        // the motor queues actuations, so a command sent while one is playing starts
+        // when that one ends (same booking as the Python governor)
+        let s = intervals.map { $0.1 }.reduce(t, max)
+        // Largest g <= want with onTime(s + g - window, s) + g <= limit (shrinking g can add past).
         var allowed = min(ms, kMaxCommandMS) / 1000
         for _ in 0..<50 {
-            let past = onTime(since: t + allowed - kWindowS, until: t)
+            let past = onTime(since: s + allowed - kWindowS, until: s)
             let next = max(0, min(allowed, kDutyLimit * kWindowS - past))
             if allowed - next < 1e-9 { break }
             allowed = next
         }
         if allowed * 1000 < 1 { return 0 }
-        intervals.append((t, t + allowed))
+        intervals.append((s, s + allowed))
         return allowed * 1000
     }
 }

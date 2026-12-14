@@ -13,13 +13,18 @@ import subprocess
 import sys
 import time
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 
 IOREG_CMD = ["ioreg", "-l", "-w0", "-r", "-c", "AppleSPUHIDDevice"]
 VENDOR_PAGE = 0xFF00
 # Only the usages this project has confirmed (kt-imu); others are printed as numbers.
 SENSORS = {3: "accel", 9: "gyro"}
-# Clients these system daemons open at boot on this machine (see notes).
-SYSTEM_PROCS = {"WindowServer", "locationd"}
+# Clients these system daemons open at boot on this machine (see notes). Matched by
+# executable path: the name in IOUserClientCreator is chosen by the process itself.
+SYSTEM_PROCS = {
+    "WindowServer": "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+    "locationd": "/usr/libexec/locationd",
+}
 
 HEADER = re.compile(r"^(?P<prefix>[ |]*)\+-o (?P<name>\S+)\s+<class (?P<cls>[^,]+), id (?P<id>0x[0-9a-f]+)")
 PROP = re.compile(r'^[ |]*"(?P<key>[^"]+)" = (?P<val>.*)$')
@@ -44,7 +49,15 @@ class Client:
 
     @property
     def system(self) -> bool:
-        return self.process in SYSTEM_PROCS
+        path = SYSTEM_PROCS.get(self.process)
+        return path is not None and exe_path(self.pid) == path
+
+
+@lru_cache(maxsize=256)
+def exe_path(pid: int) -> str:
+    """Executable path of a live process, or "" if it is gone or hidden from us."""
+    r = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True)
+    return r.stdout.strip()
 
 
 def _int(value: str | None) -> int:

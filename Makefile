@@ -9,6 +9,7 @@ HELPERS := $(patsubst swift/%.swift,bin/%,$(wildcard swift/*.swift))
 venv: $(VENV)/.ok
 
 $(VENV)/.ok: requirements.lock pyproject.toml
+	@$(PY) -c 'import sys; sys.exit(sys.version_info < (3, 11))' || { echo "keytremor needs Python >= 3.11 ($(PY) is $$($(PY) -V 2>&1)). Try: brew install python@3.12 && make PY=python3.12 venv helpers"; exit 1; }
 	$(PY) -m venv $(VENV)
 	$(VPY) -m pip install -q --upgrade pip
 	$(VPY) -m pip install -q -r requirements.lock

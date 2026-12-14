@@ -24,6 +24,12 @@
     <div class="step"><span class="step-n">1/2</span> Teach it your typing</div>
     <h1 class="lede">Type the line below. The sensor is learning what each of your keys feels like.</h1>
     <div class="prompt" id="prompt" aria-live="off"></div>
+    <div class="hud" aria-live="off">
+      <div><p class="hud-n" id="wpm">0</p><p class="hud-l">wpm</p></div>
+      <div><p class="hud-n" id="best">0</p><p class="hud-l">best wpm</p></div>
+      <div><p class="hud-n" id="typAcc">–</p><p class="hud-l">accuracy</p></div>
+      <div><p class="hud-n" id="streak">0</p><p class="hud-l">streak</p></div>
+    </div>
     <div class="cal-foot">
       <div class="meter"><div class="meter-fill" id="calFill"></div></div>
       <p class="count"><span id="calCount">0</span> / <span id="calTarget">900</span> keys</p>
@@ -59,6 +65,7 @@
         <dl class="stats">
           <div><dt>keys</dt><dd id="nKeys">0</dd></div>
           <div><dt>in top 3</dt><dd id="top3">–</dd></div>
+          <div><dt>wpm</dt><dd id="playWpm">0</dd></div>
           <div><dt>guessing</dt><dd>3%</dd></div>
         </dl>
       </aside>

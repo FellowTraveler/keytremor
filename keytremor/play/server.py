@@ -207,6 +207,7 @@ class Game:
         self.last_wave_ns = 0
         self.t0_ns = clock_ns()
         self.train_info: dict = {}
+        self.lags: list[float] = []
         self.skip_training = None  # test mode: a ready model that "training" just loads
 
     # ---- page I/O -------------------------------------------------------------------------
@@ -226,6 +227,8 @@ class Game:
     def handle(self, path: str, body: dict) -> dict:
         if path == "/api/key":
             return self.key(body)
+        if path == "/api/sync":
+            return {"t": clock_ns()}
         if path == "/api/calibrate/finish":
             return self.finish_calibration()
         if path == "/api/calibrate/restart":
@@ -257,6 +260,14 @@ class Game:
 
     def key(self, body: dict) -> dict:
         t = clock_ns()
+        bt = body.get("t")  # the browser's event time, already on our clock (page synced with /api/sync)
+        if isinstance(bt, (int, float)) and -5_000_000 <= t - int(bt) < 500_000_000:
+            self.lags.append((t - int(bt)) / 1e6)
+            if len(self.lags) % 50 == 0:
+                lag = np.array(self.lags[-50:])
+                print(f"key arrival delay, last 50 keys: median {np.median(lag):.1f} ms, "
+                      f"90th percentile {np.percentile(lag, 90):.1f} ms (now corrected)", flush=True)
+            t = int(bt)
         code, char = str(body.get("code", "")), str(body.get("key", ""))
         with self.lock:
             if self.phase == "calibrate":

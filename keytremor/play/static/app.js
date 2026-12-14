@@ -113,6 +113,19 @@ function roundRect(x, y, w, h, r) {
   ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
+// ---------- clock sync: key times are the browser's own event times, converted to the sensor clock.
+// The offset comes from the fastest of several round trips, so network and page delays drop out.
+let syncOffsetNs = null, syncRtt = Infinity;
+async function syncClock() {
+  for (let i = 0; i < 8; i++) {
+    const a = performance.now();
+    const r = await (await fetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
+    const b = performance.now();
+    if (b - a < syncRtt) { syncRtt = b - a; syncOffsetNs = r.t - ((a + b) / 2) * 1e6; }
+  }
+}
+const keyTime = (e) => (syncOffsetNs === null ? undefined : Math.round(e.timeStamp * 1e6 + syncOffsetNs));
+
 // ---------- server --------------------------------------------------------------------------
 async function post(path, body = {}) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -178,14 +191,45 @@ function renderCal() {
   $("calFill").style.width = `${Math.min(100, (100 * state.calCount) / state.calTarget)}%`;
   $("trainBtn").disabled = state.calCount < state.calMin;
 }
+// typing stats: words per minute over the last 10 s (5 characters = 1 word), accuracy, streak
+const typing = { times: [], best: 0, right: 0, total: 0, streak: 0, bestStreak: 0 };
+function wpmNow(times) {
+  const now = performance.now();
+  while (times.length && now - times[0] > 10000) times.shift();
+  if (times.length < 3) return 0;
+  const span = Math.max(3000, now - times[0]);
+  return Math.round((times.length / 5) / (span / 60000));
+}
+function bump(id, value, hot = false) {
+  const el = $(id), v = String(value);
+  if (el.textContent !== v) { el.textContent = v; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+  el.classList.toggle("hot", hot);
+}
+function renderHud() {
+  const w = wpmNow(typing.times);
+  typing.best = Math.max(typing.best, w);
+  bump("wpm", w, w > 0 && w >= typing.best);
+  bump("best", typing.best);
+  bump("typAcc", typing.total ? `${Math.round((100 * typing.right) / typing.total)}%` : "–");
+  bump("streak", typing.streak, typing.streak >= 20);
+}
+setInterval(() => { if (state.phase === "calibrate") renderHud(); else if (state.phase === "play") bump("playWpm", wpmNow(playTimes)); }, 500);
+const playTimes = [];
+
 async function calKey(e) {
   const line = state.prompts[state.line] || "";
+  if (e.key.length === 1) {
+    const ok = e.key.toLowerCase() === line[state.typed.length];
+    typing.times.push(performance.now());
+    typing.total++; typing.right += ok;
+    typing.streak = ok ? typing.streak + 1 : 0;
+  }
   if (e.key === "Backspace") state.typed = state.typed.slice(0, -1);
   else if (e.key === "Enter") {
     if (state.typed.length >= line.length - 2) { state.line = (state.line + 1) % state.prompts.length; state.typed = ""; }
   } else if (e.key.length === 1) state.typed += e.key.toLowerCase();
-  renderPrompt();
-  const r = await post("/api/key", { code: e.code, key: e.key });
+  renderPrompt(); renderHud();
+  const r = await post("/api/key", { code: e.code, key: e.key, t: keyTime(e) });
   if (r.count !== undefined) { state.calCount = r.count; renderCal(); }
   if (state.calCount >= state.calTarget) finishCal();
 }
@@ -203,7 +247,10 @@ $("trainBtn").addEventListener("click", finishCal);
 const MAX_COLS = 40;
 const show = (c) => (c === " " ? "·" : c === ENTER ? "↵" : c === BACK ? "⌫" : c);
 function clearPlay() { $("cols").textContent = ""; $("lmLine").textContent = ""; }
-function playKey(e) { post("/api/key", { code: e.code, key: e.key }); }
+function playKey(e) {
+  if (e.key.length === 1) playTimes.push(performance.now());
+  post("/api/key", { code: e.code, key: e.key, t: keyTime(e) });
+}
 function onGuess(k) {
   marks.push({ t: k.t, guess: show(k.guess), truth: k.truth == null ? null : show(k.truth),
                hit: k.truth == null ? null : k.hit });
@@ -275,4 +322,4 @@ addEventListener("keydown", (e) => {
 // a clicked button must not keep focus: Space and Enter are game keys
 for (const b of document.querySelectorAll("button")) b.addEventListener("click", () => b.blur());
 
-buildKb(); resize(); connect(); requestAnimationFrame(draw);
+buildKb(); resize(); connect(); syncClock(); setInterval(() => { syncRtt *= 1.5; syncClock(); }, 30000); requestAnimationFrame(draw);

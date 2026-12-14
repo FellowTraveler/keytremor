@@ -58,6 +58,15 @@ main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: var(--s
 .count { margin: 0; font: 15px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .count span:first-child { color: var(--text); }
 
+/* typing HUD: live speed, accuracy and streak while you teach it */
+.hud { display: flex; gap: var(--s7); }
+.hud-n { margin: 0; font: 600 clamp(36px, 4vw, 56px)/1 var(--mono); letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
+  transition: color 200ms ease-out; }
+.hud-l { margin: var(--s1) 0 0; font: 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.hud-n.hot { color: var(--ink); }
+.hud-n.pop { animation: pop 220ms ease-out; }
+@keyframes pop { 50% { transform: scale(1.12); } }
+
 /* buttons */
 button { font: 500 15px var(--sans); border-radius: var(--radius); padding: var(--s3) var(--s5); cursor: pointer;
   transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; }

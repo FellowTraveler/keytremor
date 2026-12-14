@@ -46,8 +46,10 @@ BUFFER_S = 4.0
 TICK_S = 0.04
 WAVE_DECIMATE = 4  # 800 Hz → 200 points per second on the trace
 SETTLE_S = 0.06  # wait this long after a window ends before classifying (filter edge)
-CAL_TARGET = 900  # keystrokes per calibration round (about 3 to 4 minutes)
-CAL_MIN = 300
+CAL_MIN_S = 180.0  # typing time before training is allowed (3 minutes)
+CAL_GOAL_S = 900.0  # recommended typing time (15 minutes): the model gets much better with more
+CAL_MIN = 50  # and never fewer keystrokes than this
+CAL_IDLE_S = 2.0  # a pause longer than this does not count as typing time
 CAL_WIDTH = 44  # characters per prompt line on screen
 MATCH_S = (-0.04, 0.09)  # sensor-only mode: a detected onset matches a key within this range
 
@@ -208,6 +210,7 @@ class Game:
         self.t0_ns = clock_ns()
         self.train_info: dict = {}
         self.lags: list[float] = []
+        self.debug = False
         self.skip_training = None  # test mode: a ready model that "training" just loads
 
     # ---- page I/O -------------------------------------------------------------------------
@@ -220,7 +223,8 @@ class Game:
         with self.lock:
             return {"phase": self.phase, "sensorOnly": self.sensor_only,
                     "replay": isinstance(self.sensor, ReplaySensor), "gyro": self.gyro,
-                    "calTarget": CAL_TARGET, "calMin": CAL_MIN, "calCount": self._cal_count(),
+                    "calMinS": CAL_MIN_S, "calGoalS": CAL_GOAL_S, "calSeconds": round(self._cal_seconds(), 1),
+                    "calCount": self._cal_count(),
                     "prompts": self.cal_prompts, "score": self.score, "train": self.train_info,
                     "sessions": len(self._sessions())}
 
@@ -249,11 +253,16 @@ class Game:
     def _prompts(self) -> list[str]:
         text = corpus.load("v1")  # real sentences: they read well on screen
         lines = corpus.prompts(text, CAL_WIDTH)
-        start = len(self._sessions()) * 20 % max(len(lines) - 40, 1)  # new sentences each round
-        return lines[start:start + 40]
+        start = len(self._sessions()) * 40 % len(lines)  # new sentences each round
+        return (lines[start:] + lines[:start]) * 3  # enough for a long session (the page wraps)
 
     def _sessions(self) -> list[Path]:
         return dataset.find_sessions(dataset.DATA_ROOT, typist=TYPIST)
+
+    def _cal_seconds(self) -> float:
+        """Active typing time: gaps between keys, each capped at CAL_IDLE_S (breaks do not count)."""
+        t = np.array([e[0] for e in self.cal_events], dtype=np.int64)
+        return float(np.minimum(np.diff(t) / 1e9, CAL_IDLE_S).sum()) if len(t) > 1 else 0.0
 
     def _cal_count(self) -> int:
         return sum(1 for _, code, _ in self.cal_events if code in CODE_TO_KEYCODE)
@@ -263,7 +272,7 @@ class Game:
         bt = body.get("t")  # the browser's event time, already on our clock (page synced with /api/sync)
         if isinstance(bt, (int, float)) and -5_000_000 <= t - int(bt) < 500_000_000:
             self.lags.append((t - int(bt)) / 1e6)
-            if len(self.lags) % 50 == 0:
+            if self.debug and len(self.lags) % 50 == 0:
                 lag = np.array(self.lags[-50:])
                 print(f"key arrival delay, last 50 keys: median {np.median(lag):.1f} ms, "
                       f"90th percentile {np.percentile(lag, 90):.1f} ms (now corrected)", flush=True)
@@ -274,8 +283,7 @@ class Game:
                 if not self.cal_events:
                     self.sensor.start_recording()
                 self.cal_events.append((t, code, char))
-                n = self._cal_count()
-                return {"ok": True, "count": n}
+                return {"ok": True, "count": self._cal_count(), "seconds": round(self._cal_seconds(), 1)}
             if self.phase == "play" and code in CODE_TO_KEYCODE:
                 truth = CHAR_OF_KEY.get(char, char.lower())
                 self.pending.append({"t_ns": t, "truth": truth})
@@ -283,8 +291,8 @@ class Game:
 
     def finish_calibration(self) -> dict:
         with self.lock:
-            if self.phase != "calibrate" or self._cal_count() < CAL_MIN:
-                return {"error": f"type at least {CAL_MIN} keys first"}
+            if self.phase != "calibrate" or self._cal_count() < CAL_MIN or self._cal_seconds() < CAL_MIN_S:
+                return {"error": f"type for at least {CAL_MIN_S / 60:.0f} minutes first"}
             events, self.cal_events = self.cal_events, []
             self.phase = "training"
         rec = self.sensor.stop_recording()
@@ -521,6 +529,7 @@ def add_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--retrain", action="store_true", help="calibrate again even if a model exists")
     p.add_argument("--sudo", action="store_true", help="run kt-imu through sudo")
     p.add_argument("--model-path", type=Path, default=MODEL_PATH, help="model to play with")
+    p.add_argument("--debug", action="store_true", help="print timing diagnostics")
     p.add_argument("--skip-training", type=Path, metavar="MODEL", help=argparse.SUPPRESS)  # test the flow
     p.add_argument("--replay", type=Path, metavar="SESSION_DIR",
                    help="play a recorded session back instead of reading the sensor (needs --model-path "
@@ -550,8 +559,8 @@ def main(args) -> int:
               " try --sudo.", file=sys.stderr)
         return 1
     if args.skip_training:
-        global CAL_MIN
-        CAL_MIN = 30
+        global CAL_MIN, CAL_MIN_S
+        CAL_MIN, CAL_MIN_S = 30, 0.0
         game = Game(sensor, args.sensor_only, True)
         game.skip_training = models.load("cnn", args.skip_training)
         return serve(game, sensor, args)
@@ -559,6 +568,7 @@ def main(args) -> int:
 
 
 def serve(game: Game, sensor, args) -> int:
+    game.debug = getattr(args, "debug", False)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(game))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()

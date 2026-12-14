@@ -5,7 +5,7 @@
 const $ = (id) => document.getElementById(id);
 const ENTER = "⏎", BACK = "⌫";
 const WINDOW_S = 5;          // seconds of trace on screen
-const state = { phase: "connecting", prompts: [], line: 0, typed: "", calCount: 0, calTarget: 900, calMin: 300 };
+const state = { phase: "connecting", prompts: [], line: 0, typed: "", calSeconds: 0, calMinS: 180, calGoalS: 900 };
 
 // ---------- trace ---------------------------------------------------------------------------
 const canvas = $("trace"), ctx = canvas.getContext("2d");
@@ -145,14 +145,14 @@ function connect() {
 
 function setState(s) {
   const changed = s.phase !== state.phase;
-  Object.assign(state, { phase: s.phase, calTarget: s.calTarget, calMin: s.calMin });
+  Object.assign(state, { phase: s.phase, calMinS: s.calMinS, calGoalS: s.calGoalS });
   document.body.dataset.phase = s.phase;
   for (const id of ["calibrate", "training", "play"]) $(id).hidden = id !== s.phase;
   const err = s.train && s.train.error;
   $("error").hidden = !err; $("error").textContent = err ? `training failed: ${err}` : "";
   if (s.phase === "calibrate") {
     if (changed || !state.prompts.length) { state.prompts = s.prompts; state.line = 0; state.typed = ""; }
-    state.calCount = s.calCount;
+    state.calSeconds = s.calSeconds;
     $("status").textContent = "listening · type the line";
     renderPrompt(); renderCal();
   } else if (s.phase === "training") {
@@ -186,10 +186,13 @@ function renderPrompt() {
   }
 }
 function renderCal() {
-  $("calCount").textContent = state.calCount;
-  $("calTarget").textContent = state.calTarget;
-  $("calFill").style.width = `${Math.min(100, (100 * state.calCount) / state.calTarget)}%`;
-  $("trainBtn").disabled = state.calCount < state.calMin;
+  const sec = state.calSeconds, mmss = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
+  $("calTime").textContent = mmss(sec);
+  $("calNote").textContent = sec < state.calMinS ? `${mmss(state.calMinS - sec)} to unlock`
+    : sec < state.calGoalS ? `unlocked · ${mmss(state.calGoalS - sec)} more for best results` : "best results";
+  $("calFill").style.width = `${Math.min(100, (100 * sec) / state.calGoalS)}%`;
+  $("trainBtn").disabled = sec < state.calMinS;
+  $("trainBtn").textContent = sec < state.calGoalS ? "Train on my typing" : "Train on my typing ✓";
 }
 // typing stats: words per minute over the last 10 s (5 characters = 1 word), accuracy, streak
 const typing = { times: [], best: 0, right: 0, total: 0, streak: 0, bestStreak: 0 };
@@ -230,8 +233,7 @@ async function calKey(e) {
   } else if (e.key.length === 1) state.typed += e.key.toLowerCase();
   renderPrompt(); renderHud();
   const r = await post("/api/key", { code: e.code, key: e.key, t: keyTime(e) });
-  if (r.count !== undefined) { state.calCount = r.count; renderCal(); }
-  if (state.calCount >= state.calTarget) finishCal();
+  if (r.seconds !== undefined) { state.calSeconds = r.seconds; renderCal(); }
 }
 let finishing = false;
 async function finishCal() {

@@ -61,6 +61,7 @@ def play_env(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "MODEL_PATH", tmp_path / "data" / "models" / "play.pt")
     monkeypatch.setattr(server, "MODEL_KW", {"arch": "rescnn", "aug": True, "epochs": 25, "device": "cpu"})
     monkeypatch.setattr(server, "CAL_MIN", 50)
+    monkeypatch.setattr(server, "CAL_MIN_S", 10.0)
     return tmp_path
 
 
@@ -83,6 +84,8 @@ def test_calibrate_train_play_on_synthetic_vibrations(play_env, monkeypatch):
         now["t"] = int(d["t_ns"])
         game.key({"code": US_CODE[c], "key": BROWSER_KEY.get(c, c)})
     assert game._cal_count() == len(downs)
+    assert 10 < game._cal_seconds() < (downs["t_ns"][-1] - downs["t_ns"][0]) / 1e9 + 1
+    assert game.finish_calibration is not None
 
     # the same steps finish_calibration runs, without the thread
     events = game.cal_events

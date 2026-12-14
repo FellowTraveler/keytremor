@@ -13,7 +13,7 @@ Every keystroke shakes the laptop a tiny bit. Apple Silicon MacBooks have a moti
 | **87.9%** | of characters recovered from vibrations, on typing sessions the model never saw |
 | **68%** | of keys guessed right on the first try. Guessing blindly gets **3%** (31 keys) |
 | **0** | permission prompts. A normal app reads the sensor at **800 times a second** |
-| **3 min** | of your typing is enough to start the game and watch it read you |
+| **3 min** | of your typing unlocks the game. 15 minutes reads you much better |
 
 ## The 30-second version
 
@@ -28,16 +28,18 @@ Every keystroke shakes the laptop a tiny bit. Apple Silicon MacBooks have a moti
 You need an Apple Silicon MacBook (M2 or later), Python 3.11+ and the Xcode command line tools.
 
 ```bash
-git clone https://github.com/OWNER/keytremor && cd keytremor
+git clone https://github.com/ds-kimi/keytremor && cd keytremor
 make venv helpers
 .venv/bin/keytremor play
 ```
 
 Your browser opens the game:
 
-1. **Teach it** (about 3 minutes): type the sentences on screen, mistakes and all.
+1. **Teach it**: type the sentences on screen, mistakes and all. 3 minutes unlocks the game; **15 minutes is recommended**, because the model improves a lot with more of your typing (the full evaluation above used about 1,200 keystrokes per session, 7 sessions).
 2. **It learns** (about 10 seconds on the Mac's GPU).
 3. **Play**: type anything. Your keys appear on top, the sensor's guesses below, in white when right and red when wrong. The big number is how much of your typing it is reading.
+
+Expect less than the evaluation numbers after a short teaching round: they come from about 30 minutes of recorded typing (7 sessions). "Teach it more" adds another round, and every round you type is kept and used.
 
 Everything runs on your Mac. Nothing is uploaded, and your recordings stay in `data/` (gitignored). In the default mode the game uses your keyboard only to know *when* a key went down, so the display lines up; *which* key it was comes from the motion sensor alone. `keytremor play --sensor-only` finds the keystrokes from the vibrations too (harder: it misses some).
 
@@ -108,7 +110,7 @@ The haptic jamming modes (noise, burst, decoy, sync) are implemented and safety-
   title  = {keytremor: reading keystrokes from a MacBook's motion sensors},
   author = {Kuc, Kimi},
   year   = {2026},
-  url    = {https://github.com/OWNER/keytremor},
+  url    = {https://github.com/ds-kimi/keytremor},
   license = {MIT}
 }
 ```

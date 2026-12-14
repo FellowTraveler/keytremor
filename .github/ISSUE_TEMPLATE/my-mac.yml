@@ -1,0 +1,32 @@
+name: Results on my Mac
+description: It works, it does not, or the numbers differ on your MacBook / macOS version
+labels: [hardware-report]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: MacBook model and chip
+      placeholder: MacBook Pro 14" M3 Pro
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version (sw_vers -productVersion)
+      placeholder: "26.6.2"
+    validations:
+      required: true
+  - type: textarea
+    id: probe
+    attributes:
+      label: Output of `bin/kt-imu --probe`
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened
+      description: Did `keytremor play` read the sensor? Your score after how many minutes of teaching? On a desk or a lap?
+    validations:
+      required: true

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability in keytremor
+    url: https://github.com/ds-kimi/keytremor/security/advisories/new
+    about: Privately, please. The sensor side channel itself goes to Apple (see SECURITY.md).

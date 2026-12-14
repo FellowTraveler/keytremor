@@ -1,0 +1,25 @@
+name: Bug
+description: Something in keytremor crashed or behaves wrong
+labels: [bug]
+body:
+  - type: input
+    id: setup
+    attributes:
+      label: Mac model, chip, macOS version and Python version
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+      placeholder: .venv/bin/keytremor play
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output / traceback
+      description: Do not paste the content of data/ files, they hold what you typed.
+      render: text
+    validations:
+      required: true

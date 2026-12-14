@@ -1,0 +1,8 @@
+{
+  "title": "keytremor: reading keystrokes from a MacBook's motion sensors",
+  "upload_type": "software",
+  "creators": [{"name": "Kuc, Kimi"}],
+  "description": "Open-source macOS lab bench. Attack demo: keystroke inference from the built-in Apple Silicon accelerometer and gyroscope. Defense bench: haptic jamming modes (noise, burst, decoy, sync) and other countermeasures, each scored against naive, adaptive and filtering attackers.",
+  "license": "MIT",
+  "keywords": ["side-channel", "accelerometer", "gyroscope", "keystroke inference", "macOS", "Apple Silicon", "haptics", "privacy"]
+}

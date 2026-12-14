@@ -1,0 +1,172 @@
++-o AppleSPUHIDDevice  <class AppleSPUHIDDevice, id 0x100000a7e, registered, matched, active, busy 0 (17 ms), retain 8>
+  | {
+  |   "PrimaryUsage" = 255
+  |   "PrimaryUsagePage" = 65280
+  | }
+  +-o IOHIDInterface  <class IOHIDInterface, id 0x100000ab1, registered, matched, active, busy 0 (15 ms), retain 8>
+  | | {
+  | |   "PrimaryUsage" = 255
+  | |   "PrimaryUsagePage" = 65280
+  | | }
+  | +-o AppleSPUHIDDriver  <class AppleSPUHIDDriver, id 0x100000ab4, registered, matched, active, busy 0 (0 ms), retain 10>
+  |   | {
+  |   |   "PrimaryUsagePage" = 65280
+  |   |   "PrimaryUsage" = 255
+  |   | }
+  |   +-o IOHIDEventServiceUserClient  <class IOHIDEventServiceUserClient, id 0x100000e46, !registered, !matched, active, busy 0, retain 6>
+  |   |   {
+  |   |     "IOUserClientCreator" = "pid 410, WindowServer"
+  |   |   }
+  |   +-o AppleSPUHIDDriverUserClient  <class AppleSPUHIDDriverUserClient, id 0x100000ee7, !registered, !matched, active, busy 0, retain 5>
+  |       {
+  |         "IOUserClientCreator" = "pid 410, WindowServer"
+  |       }
+  +-o AppleSPUHIDDeviceUserClient  <class AppleSPUHIDDeviceUserClient, id 0x100000ee8, !registered, !matched, active, busy 0, retain 6>
+      {
+        "IOUserClientCreator" = "pid 410, WindowServer"
+      }
++-o AppleSPUHIDDevice  <class AppleSPUHIDDevice, id 0x100000a7d, registered, matched, active, busy 0 (19 ms), retain 9>
+  | {
+  |   "PrimaryUsagePage" = 65280
+  |   "PrimaryUsage" = 3
+  | }
+  +-o IOHIDInterface  <class IOHIDInterface, id 0x100000aca, registered, matched, active, busy 0 (14 ms), retain 8>
+  | | {
+  | |   "PrimaryUsage" = 3
+  | |   "PrimaryUsagePage" = 65280
+  | | }
+  | +-o AppleSPUHIDDriver  <class AppleSPUHIDDriver, id 0x100000acf, registered, matched, active, busy 0 (0 ms), retain 9>
+  |   | {
+  |   |   "PrimaryUsagePage" = 65280
+  |   |   "PrimaryUsage" = 3
+  |   | }
+  |   +-o IOHIDEventServiceUserClient  <class IOHIDEventServiceUserClient, id 0x100000e41, !registered, !matched, active, busy 0, retain 6>
+  |       {
+  |         "IOUserClientCreator" = "pid 410, WindowServer"
+  |       }
+  +-o IOHIDLibUserClient  <class IOHIDLibUserClient, id 0x100105eb9, !registered, !matched, active, busy 0, retain 6>
+      {
+        "IOUserClientCreator" = "pid 34902, kt-imu"
+      }
++-o AppleSPUHIDDevice  <class AppleSPUHIDDevice, id 0x100000a88, registered, matched, active, busy 0 (19 ms), retain 7>
+  | {
+  |   "PrimaryUsagePage" = 65280
+  |   "PrimaryUsage" = 9
+  | }
+  +-o IOHIDInterface  <class IOHIDInterface, id 0x100000ab2, registered, matched, active, busy 0 (17 ms), retain 8>
+    | {
+    |   "PrimaryUsage" = 9
+    |   "PrimaryUsagePage" = 65280
+    | }
+    +-o AppleSPUHIDDriver  <class AppleSPUHIDDriver, id 0x100000ab3, registered, matched, active, busy 0 (0 ms), retain 9>
+      | {
+      |   "PrimaryUsagePage" = 65280
+      |   "PrimaryUsage" = 9
+      | }
+      +-o IOHIDEventServiceUserClient  <class IOHIDEventServiceUserClient, id 0x100000e45, !registered, !matched, active, busy 0, retain 6>
+          {
+            "IOUserClientCreator" = "pid 410, WindowServer"
+          }
++-o AppleSPUHIDDevice  <class AppleSPUHIDDevice, id 0x100000a90, registered, matched, active, busy 0 (928 ms), retain 9>
+  | {
+  |   "PrimaryUsagePage" = 32
+  |   "PrimaryUsage" = 138
+  | }
+  +-o IOHIDInterface  <class IOHIDInterface, id 0x100000ac4, registered, matched, active, busy 0 (18 ms), retain 8>
+  | | {
+  | |   "PrimaryUsage" = 138
+  | |   "PrimaryUsagePage" = 32
+  | | }
+  | +-o AppleSPUHIDDriver  <class AppleSPUHIDDriver, id 0x100000acb, registered, matched, active, busy 0 (0 ms), retain 9>
+  |   | {
+  |   |   "PrimaryUsagePage" = 32
+  |   |   "PrimaryUsage" = 138
+  |   | }
+  |   +-o IOHIDEventServiceUserClient  <class IOHIDEventServiceUserClient, id 0x100000e40, !registered, !matched, active, busy 0, retain 6>
+  |       {
+  |         "IOUserClientCreator" = "pid 410, WindowServer"
+  |       }
+  +-o IOHIDLibUserClient  <class IOHIDLibUserClient, id 0x10010456a, !registered, !matched, active, busy 0, retain 6>
+      {
+        "IOUserClientCreator" = "pid 34165, audioanalyticsd"
+      }
++-o AppleSPUHIDDevice  <class AppleSPUHIDDevice, id 0x100000a92, registered, matched, active, busy 0 (30 ms), retain 7>
+  | {
+  |   "PrimaryUsage" = 4
+  |   "PrimaryUsagePage" = 65280
+  | }
+  +-o IOHIDInterface  <class IOHIDInterface, id 0x100000ac5, registered, matched, active, busy 0 (28 ms), retain 8>
+    | {
+    |   "PrimaryUsage" = 4
+    |   "PrimaryUsagePage" = 65280
+    | }
+    +-o AppleSPUVD6286  <class AppleSPUVD6286, id 0x100000ae4, registered, matched, active, busy 0 (0 ms), retain 9>
+      | {
+      |   "PrimaryUsagePage" = 65280
+      |   "PrimaryUsage" = 4
+      | }
+      +-o IOHIDEventServiceUserClient  <class IOHIDEventServiceUserClient, id 0x100000e3e, !registered, !matched, active, busy 0, retain 6>
+          {
+            "IOUserClientCreator" = "pid 410, WindowServer"
+          }
++-o AppleSPUHIDDevice  <class AppleSPUHIDDevice, id 0x100000a8a, registered, matched, active, busy 0 (16 ms), retain 7>
+  | {
+  |   "PrimaryUsage" = 1
+  |   "PrimaryUsagePage" = 65292
+  | }
+  +-o IOHIDInterface  <class IOHIDInterface, id 0x100000abb, registered, matched, active, busy 0 (15 ms), retain 8>
+    | {
+    |   "PrimaryUsage" = 1
+    |   "PrimaryUsagePage" = 65292
+    | }
+    +-o AppleSPUHIDDriver  <class AppleSPUHIDDriver, id 0x100000abf, registered, matched, active, busy 0 (0 ms), retain 10>
+      | {
+      |   "PrimaryUsagePage" = 65292
+      |   "PrimaryUsage" = 1
+      | }
+      +-o IOHIDEventServiceUserClient  <class IOHIDEventServiceUserClient, id 0x100000e43, !registered, !matched, active, busy 0, retain 6>
+      |   {
+      |     "IOUserClientCreator" = "pid 410, WindowServer"
+      |   }
+      +-o AppleSPUHIDDriverUserClient  <class AppleSPUHIDDriverUserClient, id 0x100000f53, !registered, !matched, active, busy 0, retain 5>
+          {
+            "IOUserClientCreator" = "pid 385, locationd"
+          }
++-o AppleSPUHIDDevice  <class AppleSPUHIDDevice, id 0x100000a93, registered, matched, active, busy 0 (21 ms), retain 7>
+  | {
+  |   "PrimaryUsage" = 5
+  |   "PrimaryUsagePage" = 65292
+  | }
+  +-o IOHIDInterface  <class IOHIDInterface, id 0x100000ac6, registered, matched, active, busy 0 (20 ms), retain 8>
+    | {
+    |   "PrimaryUsage" = 5
+    |   "PrimaryUsagePage" = 65292
+    | }
+    +-o AppleSPUHIDDriver  <class AppleSPUHIDDriver, id 0x100000acd, registered, matched, active, busy 0 (0 ms), retain 9>
+      | {
+      |   "PrimaryUsagePage" = 65292
+      |   "PrimaryUsage" = 5
+      | }
+      +-o IOHIDEventServiceUserClient  <class IOHIDEventServiceUserClient, id 0x100000e3f, !registered, !matched, active, busy 0, retain 6>
+          {
+            "IOUserClientCreator" = "pid 410, WindowServer"
+          }
++-o AppleSPUHIDDevice  <class AppleSPUHIDDevice, id 0x100000a95, registered, matched, active, busy 0 (15 ms), retain 7>
+  | {
+  |   "PrimaryUsagePage" = 65280
+  |   "PrimaryUsage" = 5
+  | }
+  +-o IOHIDInterface  <class IOHIDInterface, id 0x100000abd, registered, matched, active, busy 0 (14 ms), retain 8>
+    | {
+    |   "PrimaryUsage" = 5
+    |   "PrimaryUsagePage" = 65280
+    | }
+    +-o AppleSPUHIDDriver  <class AppleSPUHIDDriver, id 0x100000ac0, registered, matched, active, busy 0 (0 ms), retain 9>
+      | {
+      |   "PrimaryUsagePage" = 65280
+      |   "PrimaryUsage" = 5
+      | }
+      +-o IOHIDEventServiceUserClient  <class IOHIDEventServiceUserClient, id 0x100000e44, !registered, !matched, active, busy 0, retain 6>
+          {
+            "IOUserClientCreator" = "pid 410, WindowServer"
+          }

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keytremor"
+version = "1.0.0"
+description = "Read keystrokes from a MacBook's motion sensors: a browser game, the full evaluation, and defenses."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Kimi Kuc" }]
+dependencies = ["numpy", "scipy", "scikit-learn", "torch", "matplotlib"]
+
+[project.scripts]
+keytremor = "keytremor.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["keytremor*"]
+
+[tool.setuptools.package-data]
+"keytremor.play" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

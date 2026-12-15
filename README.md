@@ -14,6 +14,8 @@ On typing sessions it never saw, it recovers 87.9% of the characters when it kno
 
 **Update, 2026-12-15:** on the same recordings, with no new data, a better language model and a test-time adaptation step raise this from 87.9% to 91.5% of characters, and the first guess from 68% to 70%. The 87.9% figure is the one published at release and stays below for reference. [What changed](#update-2026-12-15-same-data-better-decoding).
 
+**About "trained on your own typing":** this is a proof of concept, one person on one laptop. Today the model learns from a few minutes of the target's own typing, because I only had my own typing to train on. That is a limit of this demo, not a protection. Much of the signal comes from where each key sits on the chassis, and that is the same on every MacBook of a given model, whoever types. Someone with more data could record many people, typing styles and machines of the same model, and train one general model that reads a new person with no training on them at all. I have not built or measured that model. It is the obvious next step for anyone with the resources, so do not count on the per-person training as a defense. More in [Limits](#limits).
+
 The attack is not mine. [BRUTUS](https://arxiv.org/abs/2609.21569) described it first, without code. I wanted to know how bad it really is on my own laptop, and whether it can be detected or jammed, so this repo has the attack, the full evaluation and a few defenses.
 
 ## Try it

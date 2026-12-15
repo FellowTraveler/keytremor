@@ -12,6 +12,8 @@ Apple Silicon MacBooks have an accelerometer and a gyroscope inside. On macOS 26
 
 On typing sessions it never saw, it recovers 87.9% of the characters when it knows *when* each key went down. An app can get that timing with no permission either: macOS's `HIDIdleTime` counter, the trick [BRUTUS](https://arxiv.org/abs/2609.21569) uses, caught 99.7% of key presses within 3 ms of the keyboard ([details below](#what-these-numbers-assume)). Its first guess is the right key 68% of the time. With 31 keys, guessing blindly gets 3%.
 
+**Update, 2026-12-15:** on the same recordings, with no new data, a better language model and a test-time adaptation step raise this from 87.9% to 91.5% of characters, and the first guess from 68% to 70%. The 87.9% figure is the one published at release and stays below for reference. [What changed](#update-2026-12-15-same-data-better-decoding).
+
 The attack is not mine. [BRUTUS](https://arxiv.org/abs/2609.21569) described it first, without code. I wanted to know how bad it really is on my own laptop, and whether it can be detected or jammed, so this repo has the attack, the full evaluation and a few defenses.
 
 ## Try it
@@ -50,6 +52,8 @@ One typist (me), one MacBook Air M5, 17,458 labelled keystrokes over 12 short se
 
 The table uses the 7 sessions that also recorded the gyroscope: 8,212 keystrokes, 4 on a lap, 2 on a desk, 1 on a towel, all recorded in one sitting of about an hour. I have not measured cross-day performance yet.
 
+These are the numbers as published at release (results at commit [`a555062`](https://github.com/ds-kimi/keytremor/blob/a555062/results/attack_extra.json)). The [update below](#update-2026-12-15-same-data-better-decoding) improves them on the same data.
+
 | sensor channels | right key, 1st guess | in top 3 | characters after the language model |
 |---|---|---|---|
 | accelerometer only | 38.4% | 63.9% | 55.4% |
@@ -62,15 +66,32 @@ Many papers split keystrokes at random, which puts the test session in the train
 
 The full report, with confusion matrices, learning curves and per-surface numbers, is in [`reports/attack.md`](reports/attack.md).
 
+### Update, 2026-12-15: same data, better decoding
+
+After release I looked for accuracy the pipeline was leaving on the table, without recording anything new. Same 7 sessions, same folds, same seeds, same model, same leave-one-session-out protocol ([`results/attack_extra.json`](results/attack_extra.json), `keytremor ablation --part gyro`):
+
+| accelerometer + gyroscope | right key, 1st guess | in top 3 | words after the LM | characters after the LM |
+|---|---|---|---|---|
+| as published | 67.9% | 88.3% | 69.3% | 87.9% |
+| + word-pair language model | 67.8% | 88.4% | 73.1% | 89.2% |
+| + word pairs and test-time adaptation | **70.2%** | **90.3%** | **78.7%** | **91.5%** |
+
+Two changes, neither needs more training data:
+
+- **Word-pair language model.** The decoder used to pick each word on its own frequency. It now also weighs the previous word (`keytremor/bigrambeam.py`), with word pairs counted from the same public-domain novels as the word list, never from the typing prompts.
+- **Test-time adaptation (AdaBN).** The network's normalisation statistics come from the training sessions, and a new surface shifts them. They are now re-estimated on the unlabelled session being read (`keytremor/models/adapt.py`). No labels are used, so a real attacker can do the same. It helps most where the surface differs from training (towel: +6 points right key) and does nothing or slightly hurts on the others. It needs a whole session of keystrokes, so the live game does not use it.
+
+Caveats. The character and word numbers still come from the same 42 prose lines, so a 1-point difference is about 24 characters. The right-key gain is measured on all 8,212 keystrokes and is the more solid of the two. Every session was still recorded in one sitting. The other figures on this page (41.9% with the accelerometer on 12 sessions, 94.0% paper-style) were computed with the release decoder and have not been rerun yet.
+
 ### What these numbers assume
 
 They measure how well the vibration identifies a keystroke. This is a long way from a finished end-to-end keylogger.
 
 - In the evaluation, keystroke timing comes from the keyboard. Each 130 ms window is cut at the real key-down time, so no keystroke is missed and none is invented.
 - An attacker gets the same timing without any permission from `HIDIdleTime`, the method [BRUTUS](https://arxiv.org/abs/2609.21569) uses. It is an `IOHIDSystem` registry value, readable by any process, that resets on each key press. The `kt-hidtime` helper reads it about 400,000 times a second and uses `CGEventSourceSecondsSinceLastEventType` to drop trackpad and mouse events. It calls no Input Monitoring or Accessibility API, so there is no prompt and nothing appears in Privacy & Security. Typing 317 keys with both running ([`scripts/compare_onsets.py`](scripts/compare_onsets.py)), it found 99.7% of the key presses with 99.7% precision, 84% of them within 1 ms of the keyboard's time and 95% within 2.85 ms (worst 4.4 ms). On this Mac, releasing a key almost never resets the counter, so every non-pointer reset is counted as a key-down.
-- That timing match is why 87.9% should hold with no permission, but it has not yet been measured end to end with `HIDIdleTime` timing. `keytremor record` now saves `hid.csv` beside the keyboard ground truth, and [`scripts/hid_timing.py`](scripts/hid_timing.py) scores it. `keytremor play --hid-timing` uses this timing in the game.
+- That timing match is why these numbers should hold with no permission, but it has not yet been measured end to end with `HIDIdleTime` timing. `keytremor record` now saves `hid.csv` beside the keyboard ground truth, and [`scripts/hid_timing.py`](scripts/hid_timing.py) scores it. `keytremor play --hid-timing` uses this timing in the game.
 - With keyboard timing, the language model knows how many keys were pressed and where each line ended (Enter is cut at the real key). It is not told where the spaces are. It decodes those itself, and backspaces too.
-- The 87.9% comes from 42 prose lines, about 2,400 characters, which is small. Per-surface right-key rates with the gyroscope are 70.8% on a desk, 70.0% on a lap and 53.5% on a towel.
+- The character numbers (87.9% at release, 91.5% after the update) come from 42 prose lines, about 2,400 characters, which is small. Per-surface right-key rates with the gyroscope are 70.8% on a desk, 70.0% on a lap and 53.5% on a towel.
 
 ### Checking the gyroscope
 

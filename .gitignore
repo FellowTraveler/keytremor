@@ -1,4 +1,5 @@
 data/
+/data
 .venv/
 bin/*
 !bin/.gitkeep
@@ -7,3 +8,4 @@ __pycache__/
 .pytest_cache/
 build/
 .DS_Store
+results/compare_onsets_*.csv

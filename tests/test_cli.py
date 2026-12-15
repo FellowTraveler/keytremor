@@ -1,3 +1,4 @@
+from pathlib import Path
 import subprocess
 import sys
 
@@ -38,5 +39,7 @@ def test_notice_only_on_capture_commands(capsys):
 
 
 def test_data_is_gitignored():
-    result = subprocess.run(["git", "check-ignore", "-q", "data/x/imu.bin"])
-    assert result.returncode == 0
+    # data/ may be a symlink to recordings kept elsewhere; git will not look through it
+    paths = ["data/x/imu.bin"] if not Path("data").is_symlink() else ["data"]
+    for p in paths:
+        assert subprocess.run(["git", "check-ignore", "-q", p]).returncode == 0

@@ -112,6 +112,54 @@ def test_calibrate_train_play_on_synthetic_vibrations(play_env, monkeypatch):
     assert any(d["lm"] for d in guesses)  # the language model line was refreshed at word breaks
 
 
+class FakeHid:
+    """Stands in for server.HidReader: hands the game pre-computed key-down onsets (ns)."""
+
+    def __init__(self, onsets_ns):
+        self._ns = np.asarray(onsets_ns, dtype=np.int64)
+
+    def onsets_ns(self):
+        return self._ns
+
+
+def test_hid_timing_classifies_from_hid_onsets_not_browser(play_env, monkeypatch):
+    # Train a model (same as the default-mode test), then PLAY with --hid-timing: window centres
+    # come from the (fake) kt-hidtime key-down onsets, the browser is used only to score.
+    rec, downs = synth_round(0, 8)
+    game = server.Game(FakeSensor(rec), sensor_only=False, retrain=True)
+    now = {"t": 0}
+    monkeypatch.setattr(server, "clock_ns", lambda: now["t"])
+    for d in downs:
+        c = keys.CLASSES[int(d["label"])]
+        now["t"] = int(d["t_ns"])
+        game.key({"code": US_CODE[c], "key": BROWSER_KEY.get(c, c)})
+    game.phase = "training"
+    game._save_and_train(game.sensor.stop_recording(), game.cal_events)
+    assert game.phase == "play", game.train_info
+
+    # Now switch to HID timing on a fresh recording the model never saw.
+    rec2, downs2 = synth_round(1, 3)
+    game.hid_timing, game.hid = True, FakeHid(downs2["t_ns"])
+    game.sensor = FakeSensor(rec2)
+    game.t0_ns = int(rec2["t_ns"][0])
+    sent = []
+    game.publish = lambda kind, data: sent.append((kind, data))
+    # Browser keys are only for scoring; their truth is matched to the HID onsets.
+    game.pending = [{"t_ns": int(d["t_ns"]), "truth": keys.CLASSES[int(d["label"])]} for d in downs2]
+    game.tick()
+    guesses = [d for k, d in sent if k == "key"]
+    assert len(guesses) >= 0.8 * len(downs2)  # HID onsets land on the real key-downs
+    assert any(g["truth"] is not None for g in guesses)  # matched to the browser keys for scoring
+    assert game.score["keys"] > 0 and game.score["hits"] / game.score["keys"] > 0.5
+
+
+def test_cli_play_hid_timing_flag():
+    from keytremor import cli
+
+    ns = cli.build_parser().parse_args(["play", "--hid-timing"])
+    assert ns.hid_timing is True
+
+
 def test_server_rejects_cross_site_posts(play_env):
     rec, _ = synth_round(0, 1)
     game = server.Game(FakeSensor(rec), sensor_only=False, retrain=True)

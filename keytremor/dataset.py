@@ -21,6 +21,7 @@ from keytremor.paths import REPO
 DATA_ROOT = REPO / "data"
 VERSION = "v1"
 IMU_FILE, GYRO_FILE, KEYS_FILE, META_FILE = "imu.bin", "gyro.bin", "keys.csv", "meta.json"
+HID_FILE = "hid.csv"  # permission-free HIDIdleTime onset stream (kt-hidtime), when recorded
 
 
 @dataclass

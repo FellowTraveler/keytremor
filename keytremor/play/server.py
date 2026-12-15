@@ -33,7 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
-from keytremor import corpus, dataset, features, imu, keys, lm, models, record
+from keytremor import corpus, dataset, features, hidtime, imu, keys, lm, models, record
 from keytremor import signal as ks
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -116,6 +116,39 @@ class Sensor:
             record.kill(p)
 
 
+class HidReader:
+    """Permission-free keystroke timing for --hid-timing: kt-hidtime's debounced keyDown onsets,
+    on the same mach_absolute_time clock as the IMU. No Input Monitoring, no browser timing."""
+
+    def __init__(self):
+        self.proc = hidtime.spawn()
+        self.lock = threading.Lock()
+        self.rows: list = []
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self) -> None:
+        for raw in self.proc.stdout:
+            arr = hidtime.parse_lines([raw.decode(errors="ignore")])
+            if len(arr):
+                with self.lock:
+                    self.rows.append(arr[0])
+                    if len(self.rows) > 4000:
+                        self.rows = self.rows[-2000:]
+
+    def onsets_ns(self) -> np.ndarray:
+        with self.lock:
+            if not self.rows:
+                return np.zeros(0, dtype=np.int64)
+            arr = np.array(self.rows, dtype=hidtime.ROW_DTYPE)
+        return hidtime.onsets(arr)
+
+    def alive(self) -> bool:
+        return self.proc.poll() is None
+
+    def close(self) -> None:
+        record.kill(self.proc)
+
+
 class ReplaySensor:
     """Plays a recorded session back in real time, as if it came from the sensor right now.
     Its key-downs are fed to the game at their recorded times (as the browser would send them),
@@ -195,8 +228,12 @@ def filtered(acc: np.ndarray, gyr: np.ndarray, gyro: bool):
 class Game:
     """Everything the page sees goes through publish(); everything it does comes in via handle()."""
 
-    def __init__(self, sensor, sensor_only: bool, retrain: bool, model_path: Path = MODEL_PATH):
+    def __init__(self, sensor, sensor_only: bool, retrain: bool, model_path: Path = MODEL_PATH,
+                 hid_timing: bool = False, hid_source=None):
         self.sensor, self.sensor_only = sensor, sensor_only
+        # --hid-timing: onsets from kt-hidtime (HIDIdleTime, permission-free) instead of the
+        # browser's key-down times. Keys from the page are used only to score, as in sensor-only.
+        self.hid_timing, self.hid = hid_timing, hid_source
         self.lock = threading.RLock()
         self.clients: list[queue.Queue] = []
         self.model = None if retrain or not model_path.exists() else models.load("cnn", model_path)
@@ -223,7 +260,7 @@ class Game:
 
     def state(self) -> dict:
         with self.lock:
-            return {"phase": self.phase, "sensorOnly": self.sensor_only,
+            return {"phase": self.phase, "sensorOnly": self.sensor_only, "hidTiming": self.hid_timing,
                     "replay": isinstance(self.sensor, ReplaySensor), "gyro": self.gyro,
                     "calMinS": CAL_MIN_S, "calGoalS": CAL_GOAL_S, "calSeconds": round(self._cal_seconds(), 1),
                     "calCount": self._cal_count(),
@@ -386,7 +423,7 @@ class Game:
         ready_s = t[-1] - (features.POST_MS / 1000 + SETTLE_S)
         out = []
         with self.lock:
-            if not self.sensor_only:
+            if not self.sensor_only and not self.hid_timing:
                 ready, keep = [], []
                 for k in self.pending:
                     s = (k["t_ns"] - t0) / 1e9
@@ -398,8 +435,13 @@ class Game:
                         keep.append(k)
                 self.pending = keep
                 return [(float(features.onsets(hp, t, rate, np.array([s]))[0]), k) for s, k in ready]
-            # sensor only: onsets from the vibrations, keys used for scoring only
-            on = t[ks.detect_onsets(hp[:, :3], rate, k=6.0, refractory_ms=80.0)]
+            # onset-driven: --hid-timing uses kt-hidtime key-downs; else the vibration detector.
+            # Browser keys (self.pending) are used only to score, never to place windows.
+            if self.hid_timing and self.hid is not None:
+                on = (self.hid.onsets_ns().astype(np.int64) - t0) / 1e9
+                on = on[on >= 0]
+            else:
+                on = t[ks.detect_onsets(hp[:, :3], rate, k=6.0, refractory_ms=80.0)]
             for o in on:
                 o_ns = t0 + int(o * 1e9)
                 if o < 0.35 or o > ready_s or (self.detected_ns and o_ns - self.detected_ns[-1] < 8e7):
@@ -550,6 +592,9 @@ def add_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--no-browser", action="store_true", help="do not open the browser")
     p.add_argument("--sensor-only", action="store_true",
                    help="find keystrokes from the vibrations too (harder; the browser is used only to score)")
+    p.add_argument("--hid-timing", action="store_true",
+                   help="take key-down timing from kt-hidtime (HIDIdleTime, no permission prompt) "
+                        "instead of the browser; the browser is used only to score")
     p.add_argument("--retrain", action="store_true", help="calibrate again even if a model exists")
     p.add_argument("--sudo", action="store_true", help="run kt-imu through sudo")
     p.add_argument("--model-path", type=Path, default=MODEL_PATH, help="model to play with")
@@ -582,13 +627,21 @@ def main(args) -> int:
         print("the motion sensor gave no data. This needs an Apple Silicon MacBook (tested on M5;"
               " if yours is not detected, try --sudo and run bin/kt-imu --probe).", file=sys.stderr)
         return 1
+    hid = None
+    if getattr(args, "hid_timing", False):
+        if not hidtime.HELPER.exists():
+            sensor.close()
+            print("missing bin/kt-hidtime: run `make helpers` first", file=sys.stderr)
+            return 1
+        hid = HidReader()
     if args.skip_training:
         global CAL_MIN, CAL_MIN_S
         CAL_MIN, CAL_MIN_S = 30, 0.0
-        game = Game(sensor, args.sensor_only, True)
+        game = Game(sensor, args.sensor_only, True, hid_timing=bool(hid), hid_source=hid)
         game.skip_training = models.load("cnn", args.skip_training)
         return serve(game, sensor, args)
-    return serve(Game(sensor, args.sensor_only, args.retrain, args.model_path), sensor, args)
+    return serve(Game(sensor, args.sensor_only, args.retrain, args.model_path,
+                      hid_timing=bool(hid), hid_source=hid), sensor, args)
 
 
 def serve(game: Game, sensor, args) -> int:
@@ -613,4 +666,6 @@ def serve(game: Game, sensor, args) -> int:
     finally:
         server.shutdown()
         sensor.close()
+        if getattr(game, "hid", None) is not None:
+            game.hid.close()
     return 0

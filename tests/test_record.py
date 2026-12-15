@@ -47,7 +47,7 @@ def test_record_writes_session_and_kills_helpers(tmp_path):
     assert np.array_equal(s.keys, events)
     assert s.meta["complete"] is True and s.meta["prompt_lines"] == 2
     assert s.meta["corpus"] == "v1" and s.meta["typist"] == "t1"
-    assert set(s.meta["helpers"]) == {"kt-imu", "kt-haptic", "kt-keytap"}
+    assert set(s.meta["helpers"]) == {"kt-imu", "kt-haptic", "kt-keytap", "kt-hidtime"}
     assert s.meta["imu_samples"] == len(rec)
 
 
@@ -98,6 +98,23 @@ def test_record_without_gyro_is_accel_only(tmp_path):
     d = record.run(args_for(tmp_path, seconds=0.1), imu_cmd, keys_cmd)
     s = dataset.load_session(d)
     assert s.gyro is None and s.meta["sensors"] == ["accel"] and not (d / dataset.GYRO_FILE).exists()
+    assert s.meta["hid_timing"] is False and not (d / dataset.HID_FILE).exists()
+
+
+def test_record_writes_hid_stream_when_given(tmp_path):
+    from keytremor import hidtime
+
+    imu_cmd, keys_cmd, _, _ = fake_helpers(tmp_path)
+    hid_src = tmp_path / "hid.src"
+    hid_src.write_bytes(b"100000000,0.1,50,200\n101000000,0.05,51,201\n180000000,80,0.1,280\n")
+    emit = ("import sys,time; sys.stdout.buffer.write(open(sys.argv[1],'rb').read());"
+            "sys.stdout.flush(); time.sleep(60)")
+    hid_cmd = [sys.executable, "-c", emit, str(hid_src)]
+    d = record.run(args_for(tmp_path, seconds=0.2), imu_cmd, keys_cmd, hid_cmd=hid_cmd)
+    s = dataset.load_session(d)
+    assert s.meta["hid_timing"] is True and (d / dataset.HID_FILE).exists()
+    on = hidtime.session_onsets(d, kind="keydown")  # the two key-downs, duplicate debounced away
+    assert list(on) == [100000000]
 
 
 def test_cli_record_no_gyro_flag():

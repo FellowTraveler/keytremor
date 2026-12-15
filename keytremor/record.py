@@ -19,7 +19,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from keytremor import corpus, dataset, edits, imu, keys
+from keytremor import corpus, dataset, edits, hidtime, imu, keys
 from keytremor.paths import BIN, REPO
 
 SURFACES = ("desk", "lap", "towel")
@@ -48,6 +48,8 @@ def add_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--note", default="", help="free-text tag stored in meta.json")
     p.add_argument("--sudo", action="store_true", help="run kt-imu through sudo")
     p.add_argument("--no-gyro", action="store_true", help="record the accelerometer only")
+    p.add_argument("--no-hid", action="store_true",
+                   help="do not record the permission-free HIDIdleTime onset stream (hid.csv)")
     p.add_argument("--layout", default="auto", choices=["auto", *keys.LAYOUTS],
                    help="keyboard layout for labels (auto: detect from the typed characters)")
     p.add_argument("--root", type=Path, default=dataset.DATA_ROOT)
@@ -145,16 +147,20 @@ def start_shield(args, d: Path):
 
 
 def run(args, imu_cmd: list[str], keys_cmd: list[str], ask=input, shield_factory=start_shield,
-        gyro_cmd: list[str] | None = None) -> Path:
+        gyro_cmd: list[str] | None = None, hid_cmd: list[str] | None = None) -> Path:
     """Record one session. Helpers (and the shield) are stopped however this exits.
-    gyro_cmd (a second kt-imu instance with --gyro) writes gyro.bin when given."""
+    gyro_cmd (a second kt-imu instance with --gyro) writes gyro.bin when given.
+    hid_cmd (kt-hidtime) writes the permission-free HIDIdleTime onset stream to hid.csv."""
     d = dataset.session_dir(args.typist, args.session or dataset.new_session_id(), root=args.root)
     d.mkdir(parents=True, exist_ok=False)
-    meta = {**base_meta(args), "sensors": ["accel", "gyro"] if gyro_cmd else ["accel"]}
+    meta = {**base_meta(args), "sensors": ["accel", "gyro"] if gyro_cmd else ["accel"],
+            "hid_timing": bool(hid_cmd)}
     dataset.write_meta(d, {**meta, "complete": False})
     procs = [start(imu_cmd, d / dataset.IMU_FILE), start(keys_cmd, d / dataset.KEYS_FILE)]
     if gyro_cmd:
         procs.append(start(gyro_cmd, d / dataset.GYRO_FILE))
+    if hid_cmd:
+        procs.append(start(hid_cmd, d / dataset.HID_FILE))
     done, interrupted, shield_run, shield_info = 0, False, None, None
     try:
         time.sleep(1.0)  # settle + baseline before the first key
@@ -224,6 +230,10 @@ def main(args) -> int:
         return 3
     imu_cmd = imu.helper_cmd(binary=True, sudo=args.sudo)
     gyro_cmd = None if args.no_gyro else imu.helper_cmd(binary=True, gyro=True, sudo=args.sudo)
-    d = run(args, imu_cmd, [str(KEYTAP)], gyro_cmd=gyro_cmd)
+    hid_cmd = None if args.no_hid else (hidtime.helper_cmd() if hidtime.HELPER.exists() else None)
+    if not args.no_hid and hid_cmd is None:
+        print("note: bin/kt-hidtime missing (run `make helpers`); recording without hid.csv",
+              file=sys.stderr)
+    d = run(args, imu_cmd, [str(KEYTAP)], gyro_cmd=gyro_cmd, hid_cmd=hid_cmd)
     print(f"\nsaved {d}")
     return 0

@@ -124,6 +124,10 @@ Delete everything with `rm -rf data/ ~/.keytremor/`. Nothing leaves your Mac.
 - [os6/nospeaker](https://github.com/os6/nospeaker) (MIT) for driving the trackpad's haptic motor.
 - The language model's word list comes from public-domain Project Gutenberg books ([`corpus/README.md`](corpus/README.md)).
 
+## Star history
+
+[![Star History Chart](https://api.star-history.com/svg?repos=ds-kimi/keytremor&type=Date)](https://star-history.com/#ds-kimi/keytremor&Date)
+
 ## Cite
 
 ```bibtex

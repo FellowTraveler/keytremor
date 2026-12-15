@@ -102,6 +102,7 @@ The shield has four jamming modes (noise, burst, decoy, sync). Strength is cappe
 
 - The attacker is ordinary code running as you: an app, a script, a package dependency. On macOS 26.6.2 and 27.3 that is enough to read both motion sensors.
 - It needs labelled typing from the same person on the same laptop to train on. There is one typist so far, so I do not know whether one person's model reads another person's typing.
+- This repo is a proof of concept, not the ceiling. An attacker with more resources could train a general model on many typists, keyboards and typing techniques (touch typing, hunt-and-peck, different hand positions) so it works without per-victim training data. Treat the per-person requirement above as a limit of this demo, not a defense.
 - All numbers are from one MacBook Air M5 on macOS 26.6.2 (sensor access rechecked on macOS 27.3, 2026-12-15). Other models and macOS versions may differ. If you try it, please open an issue with yours and include the output of `bin/kt-imu --probe`.
 - keytremor is an independent implementation of the BRUTUS attack, published so the risk and the defenses can be measured in the open. See [`docs/disclosure.md`](docs/disclosure.md).
 

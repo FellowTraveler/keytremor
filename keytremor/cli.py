@@ -45,6 +45,9 @@ def dispatch(args: argparse.Namespace) -> int:
 
         return stop.main()
     if args.command in WITH_ARGS:
+        from keytremor import notice
+
+        notice.show(args.command)
         return importlib.import_module(f"keytremor.{args.command}").main(args)
     return not_implemented(args)
 

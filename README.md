@@ -105,7 +105,7 @@ The haptic jamming modes (noise, burst, decoy, sync) are implemented and safety-
 - Numbers are from one MacBook Air M5 on macOS 26.6.2. Other models and macOS versions may differ; please open an issue with yours (include the output of `bin/kt-imu --probe`).
 - This is research: the attack was published by [BRUTUS](https://arxiv.org/abs/2609.21569) without code. keytremor is an independent, open implementation so the risk and the defenses can be measured in the open. See [`docs/disclosure.md`](docs/disclosure.md).
 
-**Only run it on your own typing, on your own Mac.**
+**Only run it on your own typing, on your own Mac.** Reading what someone else types without their consent is illegal in most countries. See [Legal](#legal).
 
 ## Privacy
 
@@ -116,6 +116,12 @@ keytremor is a keystroke-inference tool, so be clear about what it stores:
 - The shield writes logs to `~/.keytremor/`; the `sync` mode log holds keystroke timings, not characters.
 
 Delete everything with `rm -rf data/ ~/.keytremor/`. Nothing leaves your Mac.
+
+## Legal
+
+keytremor is non-commercial security research, published so a known side channel can be measured and defended against. It is for your own typing on hardware you own or are authorized to test. You are responsible for how you use it and for following the law where you are. It comes with no warranty and no support, and `shield` drives the trackpad motor at your own risk. It is an independent project, not affiliated with or endorsed by Apple Inc.; Apple, MacBook and macOS are trademarks of Apple Inc.
+
+Full text: [DISCLAIMER.md](DISCLAIMER.md). Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Credits
 
@@ -140,4 +146,4 @@ Delete everything with `rm -rf data/ ~/.keytremor/`. Nothing leaves your Mac.
 }
 ```
 
-Made by Kimi Kuc. MIT license, see [LICENSE](LICENSE).
+Made by Kimi Kuc. MIT license, see [LICENSE](LICENSE) and [DISCLAIMER.md](DISCLAIMER.md).

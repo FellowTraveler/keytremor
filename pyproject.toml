@@ -8,6 +8,7 @@ version = "1.0.0"
 description = "Read keystrokes from a MacBook's motion sensors: a browser game, the full evaluation, and defenses."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE", "DISCLAIMER.md", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.11"
 authors = [{ name = "Kimi Kuc" }]
 dependencies = ["numpy", "scipy", "scikit-learn", "torch", "matplotlib"]

@@ -2,6 +2,10 @@ name: Results on my Mac
 description: It works, it does not, or the numbers differ on your MacBook / macOS version
 labels: [hardware-report]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Results from your own typing on your own Mac only. Do not attach recordings, `keys.csv` files or anything else that holds what someone typed.
   - type: input
     id: model
     attributes:

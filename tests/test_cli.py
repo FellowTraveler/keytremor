@@ -28,6 +28,15 @@ def test_module_entry_point():
     assert "shield" in result.stdout
 
 
+def test_notice_only_on_capture_commands(capsys):
+    from keytremor import notice
+
+    notice.show("play")
+    assert "DISCLAIMER.md" in capsys.readouterr().err
+    notice.show("eval")
+    assert capsys.readouterr().err == ""
+
+
 def test_data_is_gitignored():
     result = subprocess.run(["git", "check-ignore", "-q", "data/x/imu.bin"])
     assert result.returncode == 0

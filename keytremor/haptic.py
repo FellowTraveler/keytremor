@@ -145,14 +145,14 @@ class HapticDriver:
         self.proc = subprocess.Popen([self.helper], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      text=True, bufsize=1)
         paths.haptic_pidfile().write_text(f"{self.proc.pid}\n")
-        self._reader = threading.Thread(target=self._read_replies, daemon=True)
+        self._reader = threading.Thread(target=self._read_replies, args=(self.proc.stdout,), daemon=True)
         self._reader.start()
         for sig in (signal.SIGINT, signal.SIGTERM):
             if threading.current_thread() is threading.main_thread():
                 self._old_handlers[sig] = signal.signal(sig, self._on_signal)
 
-    def _read_replies(self) -> None:
-        for line in self.proc.stdout:
+    def _read_replies(self, stream) -> None:
+        for line in stream:
             try:
                 self.replies.append(json.loads(line))
             except json.JSONDecodeError:

@@ -150,13 +150,14 @@ def line_sources(session_dir, n_lines: int) -> list:
 
 def word_accuracy(w: features.Windows, proba: np.ndarray, paths: dict, decode=None) -> dict:
     """Word accuracy and character error rate per decoder: raw (top-1 keys), lm (the decode
-    hook) and, with the shipped LM, lm_chars for comparison."""
+    hook) and, with the shipped LM, lm_words (no word pairs) and lm_chars for comparison."""
     decoders = {"raw": lambda p: apply_keys(p.argmax(axis=1))}
     if decode:
         decoders["lm"] = decode
         from keytremor import lm as klm
 
         if decode is klm.decode:
+            decoders["lm_words"] = klm.decode_unigram
             decoders["lm_chars"] = klm.decode_chars
     hits = {k: [0, 0, 0, 0] for k in decoders}  # word hits, words, char edits, chars
     scored = skipped = 0

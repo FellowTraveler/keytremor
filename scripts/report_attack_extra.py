@@ -78,7 +78,7 @@ def gyro_section(extra) -> list[str]:
     if not g:
         return ["Not run (`keytremor ablation --part gyro`).", ""]
     out = [f"Model `{extra['model']}`, {extra['seeds']}-seed ensemble, {g['scheme']} over the sessions that "
-           "recorded the gyroscope; both arms use the same folds, seeds and keystrokes. Generated "
+           "recorded the gyroscope; every arm uses the same folds, seeds and keystrokes. Generated "
            f"{extra['generated']}.", "", *HEAD]
     out += [_row(n, e) for n, e in g["arms"].items()]
     a, b = g["arms"].get("accel"), g["arms"].get("accel+gyro")

@@ -3,17 +3,25 @@
 A character n-gram (Witten-Bell, order 4) trained on the shipped word list guides a beam search
 over the keystrokes; when a word is closed (space, comma, period or end of line) its partial
 character score is replaced by a word score: unigram frequency from corpus/words.txt mixed with
-the character model, so unknown words are allowed but cost more. The word list comes from
-public-domain novels (scripts/build_words.py), never from the typing corpus.
+the character model, so unknown words are allowed but cost more. The default decoder
+(keytremor/bigrambeam.py) also conditions each word on the previous one (corpus/bigrams.txt). The
+word list and pairs come from public-domain novels (scripts/build_words.py, build_bigrams.py),
+never from the typing corpus.
 
 Decoded ⌫ erases the previous keystroke and decoded ⏎ types nothing, both taken from the
 classifier's top guess, before the search. Every surviving keystroke yields exactly one
 character: the LM can re-rank a key's candidates but never adds or drops keystrokes.
-No parameter here was tuned on recorded data; LM_WEIGHT and UNIFORM were set on simulated
-classifier noise over corpus text (tests/test_lm.py checks the clean case only).
+LM_WEIGHT and UNIFORM were set on simulated classifier noise over corpus text (tests/test_lm.py
+checks the clean case only). TEMPERATURE flattens the classifier's probabilities (p^(1/T),
+renormalised) before the search only; the confidences decode_conf returns stay the classifier's own.
+It stays at 1. Measured on the 7 gyro sessions (leave one session out, rescnn+aug, word-pair
+decoder): T = 2 lifts character accuracy from 89.2% to 90.4% without AdaBN, but nothing with AdaBN
+(91.5% vs 91.4%), and it lets the LM overwrite out-of-list words typed with 0.98 confidence
+("zebras" → "he was"): names and passwords are exactly those words.
 
     decode(probas (n, 31)) -> str                       eval.py and live.py use this
-        (word-level decoder, keytremor/wordbeam.py)
+        (word-pair decoder, keytremor/bigrambeam.py)
+    decode_unigram(probas) -> str                       the word decoder without pairs (wordbeam.py)
     decode_chars(probas) -> str                         the character beam, for comparison
     decode_conf(probas) / raw_conf(probas) -> [(char, classifier probability)]
 """
@@ -45,6 +53,7 @@ P_LETTER_AFTER_PUNCT = 0.05
 UNIFORM = 0.05  # share of the character model spread evenly: no letter is ever near-impossible
 FLOOR = 1e-3  # lowest probability given to any classifier output
 BEAM, CANDIDATES, LM_WEIGHT = 64, 10, 0.7
+TEMPERATURE = 1.0
 
 
 class CharLM:
@@ -189,18 +198,26 @@ def beam_search(p: np.ndarray, lm: LM, beam: int = BEAM, candidates: int = CANDI
     return final.text
 
 
-def decode_conf(probas: np.ndarray, lm: LM | None = None, words: bool = True) -> list[tuple[str, float]]:
+def decode_conf(probas: np.ndarray, lm: LM | None = None, how: str = "pairs") -> list[tuple[str, float]]:
     """LM-decoded characters, each with the classifier's probability for that character.
-    words=True: word-level decoder (keytremor.wordbeam); False: the character beam."""
+    how: "pairs" word-pair decoder (keytremor.bigrambeam), "words" unigram word decoder
+    (keytremor.wordbeam), "chars" the character beam. The search sees TEMPERATURE-flattened
+    probabilities; the returned confidences are the classifier's own."""
     p = char_probs(probas)
     if not len(p):
         return []
-    if words:
+    q = p ** (1.0 / TEMPERATURE)
+    q /= q.sum(axis=1, keepdims=True)
+    if how == "pairs":
+        from keytremor import bigrambeam
+
+        text = bigrambeam.decode_text(q, lm)
+    elif how == "words":
         from keytremor import wordbeam
 
-        text = wordbeam.decode_text(p, lm)
+        text = wordbeam.decode_text(q, lm)
     else:
-        text = beam_search(p, lm or default())
+        text = beam_search(q, lm or default())
     return [(c, float(p[i, CHARS.index(c)])) for i, c in enumerate(text)]
 
 
@@ -211,4 +228,9 @@ def decode(probas: np.ndarray, lm: LM | None = None) -> str:
 
 def decode_chars(probas: np.ndarray, lm: LM | None = None) -> str:
     """The character beam, kept as a comparison row in the attack report."""
-    return "".join(c for c, _ in decode_conf(probas, lm, words=False))
+    return "".join(c for c, _ in decode_conf(probas, lm, how="chars"))
+
+
+def decode_unigram(probas: np.ndarray, lm: LM | None = None) -> str:
+    """The word decoder without word pairs, kept as a comparison row in the attack report."""
+    return "".join(c for c, _ in decode_conf(probas, lm, how="words"))

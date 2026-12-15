@@ -28,7 +28,8 @@ def test_backspace_erases_and_enter_types_nothing():
 
 def test_clean_input_decodes_exactly_even_unknown_words():
     text = "black quartz, judge my vow. zebras"  # quartz and zebras are not in the list
-    assert lm.decode(onehot(text + keys.ENTER, 0.9)) == text
+    p = onehot(text + keys.ENTER, 0.9)
+    assert lm.decode(p) == lm.decode_unigram(p) == text
 
 
 def test_lm_fixes_a_letter_the_classifier_ranked_second():

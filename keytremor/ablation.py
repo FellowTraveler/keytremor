@@ -5,8 +5,9 @@ Both use one fixed model, MODEL (the candidate the nested selection chose most o
 the 12-session eval), as a SEEDS-seed ensemble. Nothing here picks a model or a hyperparameter.
 
 1. Gyro ablation: only the sessions that have gyro.bin, leave-one-session-out, the same folds and
-   the same seeds for both arms: accel only (3 axes) vs accel + gyro (6 axes). Both arms are scored
-   on the same keystrokes (features.common).
+   the same seeds for every arm: accel only (3 axes) vs accel + gyro (6 axes), plus accel + gyro
+   with AdaBN (BatchNorm statistics re-estimated on the unlabelled test session, no label used).
+   All arms are scored on the same keystrokes (features.common).
 2. Paper-style score, for comparison with papers that split keystrokes at random (e.g. BRUTUS,
    arXiv 2609.21569): K-fold stratified by key, keystrokes shuffled across all sessions, so every
    test keystroke's own session is also in the training set. That is an EASIER task than leave one
@@ -40,8 +41,14 @@ SPLIT_SEED = 0
 
 
 def arms(model_kw=None) -> dict[str, sel.Candidate]:
+    """accel, accel+gyro, and accel+gyro with AdaBN at predict time (models/adapt.py): same nets,
+    BatchNorm statistics re-estimated on the unlabelled test session."""
     c = sel.with_overrides({MODEL: sel.candidates()[MODEL]}, model_kw)[MODEL]
-    return {"accel": c, "accel+gyro": replace(c, spec=replace(c.spec, gyro=True))}
+    g = replace(c, spec=replace(c.spec, gyro=True))
+    return {"accel": c, "accel+gyro": g, "accel+gyro+adabn": replace(g, kw={**g.kw, "adapt": True})}
+
+
+PAPER_ARMS = ("accel", "accel+gyro")  # AdaBN adapts to one unseen session; paper folds mix sessions
 
 
 def stratified_folds(w: features.Windows, k: int = K, seed: int = SPLIT_SEED) -> list:
@@ -96,8 +103,8 @@ def plan(sessions, parts, seeds, model_kw=None) -> list[dict]:
         if len(gs) >= 2:
             ws = sel.windows(gs, a)
             folds = stratified_folds(ws[features.DEFAULT])
-            jobs_ += [{"part": "paper", "name": f"gyro sessions, {n}", "sessions": gs, "cand": c, "ws": ws,
-                       "folds": folds} for n, c in a.items()]
+            jobs_ += [{"part": "paper", "name": f"gyro sessions, {n}", "sessions": gs, "cand": a[n], "ws": ws,
+                       "folds": folds} for n in PAPER_ARMS]
     for j in jobs_:
         j["tasks"] = ensemble_tasks(j["cand"], j["folds"], seeds)
     return jobs_

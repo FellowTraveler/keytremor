@@ -9,7 +9,10 @@ Options used by the X2 candidates (keytremor/select.py):
 - arch: cnn | rescnn | inception | ctx (see nets.py);
 - aug: adds per-window gain (log-normal, σ 0.15), Gaussian noise (0.05 of the channel std) and a
   small time-warp (×0.92–1.08 resample, centre crop/pad) on top of the time shift;
-- seeds: train that many nets with seeds seed, seed+1, ... and average their probabilities.
+- seeds: train that many nets with seeds seed, seed+1, ... and average their probabilities;
+- adapt: at predict time, re-estimate BatchNorm statistics on the windows being predicted (AdaBN,
+  keytremor/models/adapt.py). Only when predict_proba gets a whole session (ADAPT_MIN windows or
+  more): a live stream predicts a few windows at a time, too few to estimate anything.
 Device: MPS if available, else CPU (override with device=). Measured on the M5 (plan
 section S): MPS is 10-40x faster than CPU for every arch here, so there is no per-arch CPU pick.
 The training data stay on the device and the augmentation noise/gain and the batch order are drawn
@@ -26,9 +29,11 @@ from torch import nn
 from torch.nn import functional as F
 
 from keytremor import keys
+from keytremor.models import adapt as adabn
 from keytremor.models import nets
 
 N_CLASSES = len(keys.CLASSES)
+ADAPT_MIN = 200  # fewer windows give BatchNorm estimates noisier than the training ones
 
 
 def pick_device(device: str | None = None) -> torch.device:
@@ -61,9 +66,9 @@ def warp(xb: torch.Tensor, factor: float) -> torch.Tensor:
 class CNN:
     def __init__(self, epochs: int = 40, batch: int = 64, lr: float = 2e-3, shift: int = 4,
                  seed: int = 0, device: str | None = None, arch: str = "cnn", aug: bool = False,
-                 seeds: int = 1):
+                 seeds: int = 1, adapt: bool = False):
         self.epochs, self.batch, self.lr, self.shift, self.seed = epochs, batch, lr, shift, seed
-        self.arch, self.aug, self.seeds = arch, aug, seeds
+        self.arch, self.aug, self.seeds, self.adapt = arch, aug, seeds, adapt
         self.device = pick_device(device)
         self.scale = np.ones(3, np.float32)
         self.nets: list[nn.Module] = []
@@ -122,22 +127,26 @@ class CNN:
         if not len(x):
             return np.zeros((0, N_CLASSES))
         xt = self._tensor(x)
+        use = self.nets
+        if self.adapt and len(x) >= ADAPT_MIN:
+            use = [adabn.adapted(m, xt) for m in self.nets]
         total = 0
-        for m in self.nets:
+        for m in use:
             m.eval()
             total = total + torch.cat([torch.softmax(m(xt[i:i + 512]), dim=1)
                                        for i in range(0, len(xt), 512)]).cpu().numpy().astype(np.float64)
-        return total / len(self.nets)
+        return total / len(use)
 
     def save(self, path: Path) -> None:
         torch.save({"states": [{k: v.cpu() for k, v in m.state_dict().items()} for m in self.nets],
-                    "scale": self.scale, "epochs": self.epochs, "arch": self.arch}, path)
+                    "scale": self.scale, "epochs": self.epochs, "arch": self.arch,
+                    "adapt": self.adapt}, path)
 
     @classmethod
     def load(cls, path: Path, device: str | None = None) -> "CNN":
         d = torch.load(path, map_location="cpu", weights_only=False)
         states = d.get("states") or [d["state"]]  # "state": older single-net files
-        m = cls(epochs=d["epochs"], device=device, arch=d.get("arch", "cnn"))
+        m = cls(epochs=d["epochs"], device=device, arch=d.get("arch", "cnn"), adapt=d.get("adapt", False))
         m.scale = np.asarray(d["scale"], np.float32)
         m.nets = []
         for s in states:

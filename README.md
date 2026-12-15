@@ -8,7 +8,7 @@ keytremor reads what you type on a MacBook from the laptop's built-in motion sen
 
 The red line is the motion sensor, live. Each spike is one keystroke, and the tag above it is the letter the model read from that spike's 130 ms of vibration. The clip replays a real typing session the model never trained on. It read the Declaration of Independence back as *"that they are endowed by their creator with"*.
 
-Apple Silicon MacBooks have an accelerometer and a gyroscope inside. On macOS 26 any app can read them 800 times a second, with no permission prompt and no indicator. Every keystroke shakes the laptop a tiny bit, and each key shakes it a little differently because it sits at a different spot on the chassis. I trained a small neural network on those vibrations. It needs no microphone, no camera and no keylogger.
+Apple Silicon MacBooks have an accelerometer and a gyroscope inside. On macOS 26 and macOS 27 any app can read them 800 times a second, with no permission prompt and no indicator. Every keystroke shakes the laptop a tiny bit, and each key shakes it a little differently because it sits at a different spot on the chassis. I trained a small neural network on those vibrations. It needs no microphone, no camera and no keylogger.
 
 On typing sessions it never saw, it recovers 87.9% of the characters when it knows *when* each key went down. An app can get that timing with no permission either: macOS's `HIDIdleTime` counter, the trick [BRUTUS](https://arxiv.org/abs/2609.21569) uses, caught 99.7% of key presses within 3 ms of the keyboard ([details below](#what-these-numbers-assume)). Its first guess is the right key 68% of the time. With 31 keys, guessing blindly gets 3%.
 
@@ -16,7 +16,7 @@ The attack is not mine. [BRUTUS](https://arxiv.org/abs/2609.21569) described it 
 
 ## Try it
 
-You need an Apple Silicon MacBook, Python 3.11+ and the Xcode command line tools (`xcode-select --install`). I tested on a MacBook Air M5 with macOS 26.6.2. M1 to M4 are untested, so please report what you get. Apple's `/usr/bin/python3` is 3.9: if `make` complains, `brew install python@3.12` and use `make PY=python3.12 venv helpers`.
+You need an Apple Silicon MacBook, Python 3.11+ and the Xcode command line tools (`xcode-select --install`). I tested on a MacBook Air M5 with macOS 26.6.2, and rechecked on macOS 27.3 (build 26C62) on 2026-12-15: both sensors still stream at 800 Hz and `HIDIdleTime` is still readable, with no permission prompt. M1 to M4 are untested, so please report what you get. Apple's `/usr/bin/python3` is 3.9: if `make` complains, `brew install python@3.12` and use `make PY=python3.12 venv helpers`.
 
 ```bash
 git clone https://github.com/ds-kimi/keytremor && cd keytremor
@@ -100,9 +100,9 @@ The shield has four jamming modes (noise, burst, decoy, sync). Strength is cappe
 
 ## Limits
 
-- The attacker is ordinary code running as you: an app, a script, a package dependency. On macOS 26.6.2 that is enough to read both motion sensors.
+- The attacker is ordinary code running as you: an app, a script, a package dependency. On macOS 26.6.2 and 27.3 that is enough to read both motion sensors.
 - It needs labelled typing from the same person on the same laptop to train on. There is one typist so far, so I do not know whether one person's model reads another person's typing.
-- All numbers are from one MacBook Air M5 on macOS 26.6.2. Other models and macOS versions may differ. If you try it, please open an issue with yours and include the output of `bin/kt-imu --probe`.
+- All numbers are from one MacBook Air M5 on macOS 26.6.2 (sensor access rechecked on macOS 27.3, 2026-12-15). Other models and macOS versions may differ. If you try it, please open an issue with yours and include the output of `bin/kt-imu --probe`.
 - keytremor is an independent implementation of the BRUTUS attack, published so the risk and the defenses can be measured in the open. See [`docs/disclosure.md`](docs/disclosure.md).
 
 Only run it on your own typing, on your own Mac. Reading what someone else types without their consent is illegal in most countries. See [Legal](#legal).

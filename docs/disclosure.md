@@ -15,7 +15,7 @@ risk and the effect of defenses can be measured and reproduced in the open.
 
 ## Not tested
 
-- macOS 27.x: whether an update blocks unprivileged access. Results from newer systems are welcome as issues.
+- macOS 27.x: not blocked as of macOS 27.3 (build 26C62), tested 2026-12-15 on the same MacBook Air M5: accelerometer and gyroscope still stream at ~800 Hz and `HIDIdleTime` is still readable by an unprivileged process, with no prompt. Results from other systems are welcome as issues.
 - Other Mac models than the MacBook Air M5.
 
 ## How to report a related issue to Apple

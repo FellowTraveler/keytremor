@@ -14,6 +14,8 @@ On typing sessions it never saw, it recovers 87.9% of the characters when it kno
 
 **Update, 2026-12-15:** on the same recordings, with no new data, a better language model and a test-time adaptation step raise this from 87.9% to 91.5% of characters, and the first guess from 68% to 70%. The 87.9% figure is the one published at release and stays below for reference. [What changed](#update-2026-12-15-same-data-better-decoding).
 
+**Update, 2026-12-16:** a larger word list for the language model, still from public-domain books and never from the typing prompts, takes this to 93.0% of characters and 81.8% of whole words. The first guess does not change. [Details](#update-2026-12-16-a-larger-word-list).
+
 **About "trained on your own typing":** this is a proof of concept, one person on one laptop. Today the model learns from a few minutes of the target's own typing, because I only had my own typing to train on. That is a limit of this demo, not a protection. Much of the signal comes from where each key sits on the chassis, and that is the same on every MacBook of a given model, whoever types. Someone with more data could record many people, typing styles and machines of the same model, and train one general model that reads a new person with no training on them at all. I have not built or measured that model. It is the obvious next step for anyone with the resources, so do not count on the per-person training as a defense. More in [Limits](#limits).
 
 The attack is not mine. [BRUTUS](https://arxiv.org/abs/2609.21569) described it first, without code. I wanted to know how bad it really is on my own laptop, and whether it can be detected or jammed, so this repo has the attack, the full evaluation and a few defenses.
@@ -76,7 +78,9 @@ After release I looked for accuracy the pipeline was leaving on the table, witho
 |---|---|---|---|---|
 | as published | 67.9% | 88.3% | 69.3% | 87.9% |
 | + word-pair language model | 67.8% | 88.4% | 73.1% | 89.2% |
-| + word pairs and test-time adaptation | **70.2%** | **90.3%** | **78.7%** | **91.5%** |
+| + word pairs and test-time adaptation | 70.2% | 90.3% | 78.7% | 91.5% |
+| + larger word list (2026-12-16) | 67.8% | 88.4% | 76.7% | 91.0% |
+| + larger word list and test-time adaptation (2026-12-16) | **70.2%** | **90.3%** | **81.8%** | **93.0%** |
 
 Two changes, neither needs more training data:
 
@@ -84,6 +88,24 @@ Two changes, neither needs more training data:
 - **Test-time adaptation (AdaBN).** The network's normalisation statistics come from the training sessions, and a new surface shifts them. They are now re-estimated on the unlabelled session being read (`keytremor/models/adapt.py`). No labels are used, so a real attacker can do the same. It helps most where the surface differs from training (towel: +6 points right key) and does nothing or slightly hurts on the others. It needs a whole session of keystrokes, so the live game does not use it.
 
 Caveats. The character and word numbers still come from the same 42 prose lines, so a 1-point difference is about 24 characters. The right-key gain is measured on all 8,212 keystrokes and is the more solid of the two. Every session was still recorded in one sitting. The other figures on this page (41.9% with the accelerometer on 12 sessions, 94.0% paper-style) were computed with the release decoder and have not been rerun yet.
+
+### Update, 2026-12-16: a larger word list
+
+Same 7 sessions, same folds, seeds and model, rerun with `keytremor ablation --part gyro` ([`results/attack_extra.json`](results/attack_extra.json)). Only the decoder's word list changed, so the right-key numbers are identical and the table above has two new rows.
+
+- **What changed.** The word list and word pairs used to come from 10 novels (16,000 words). They now come from the English books of Project Gutenberg's own top-100 list (61,000 words seen at least 3 times, `scripts/gutenberg.py`). The books were taken from that outside ranking, not picked by hand. Before counting, any book sharing 6 words in a row with the typing prompts is dropped. That filter matters: the top-100 list contains Lincoln's collected papers, which include the Gettysburg Address, the main test text. It also removed 4 other books that share a 6-word phrase with the prompts (an analysis of the US Constitution, The Republic, The Souls of Black Folk, De Officiis).
+- **Why it helps.** With the old list, 34 of the 445 words in the scored lines were unknown to the decoder. About half were real typos (nothing can fix those), but the rest were ordinary words like *testing*, *boxing*, *honored* or *dedicate*, which the decoder then forced into a known word. With AdaBN, characters go from 91.5% to 93.0% and words from 78.7% to 81.8%. Without it, characters go from 89.2% to 91.0%. Capping the list at 20,000 or 50,000 words scored lower overall than keeping every word, and higher on no session.
+- **Speed.** A 4× larger list made decoding slower at first. Sorting only the 8 best words per span instead of the whole list, and caching each word's character score, brings a 64-key line to about 125 ms on the M5, against about 140 ms before.
+
+Tried in the same pass and not kept, all leave-one-session-out on the same out-of-fold outputs:
+
+- **Soft backspace and Enter decisions.** Even with the true backspace and Enter positions handed to the decoder, characters improve by only 0.3 points (0.7 with AdaBN). The classifier already finds 97% of backspaces.
+- **Calibration** (temperature plus per-key bias, fit on the other 6 sessions): from -0.5 to +0.4 points, noise.
+- **Timing between keys** as extra evidence: +1.2 points right key at best, and only when the previous key is known for sure. Not worth a decoder term.
+- **Re-tuning the decoder constants** (LM weight, out-of-list share, probability floor, word-pair mix): without AdaBN, a heavier LM (+1.2 points) does what a higher temperature did, and it overwrites confident out-of-list words such as names and passwords. With the new list and AdaBN the same choice gives +0.7 points, under the noise level of these 42 lines. The constants stay as they are.
+- **Self-training on the session being read** (this retrains the network on the existing data). Each line is decoded with the LM, the decoded characters become labels for the unlabelled test session, and the network is fine-tuned on them. To keep the measure honest, the lines are split in two and each half is read by a network fine-tuned on the other half only. The right key goes from 70.2% to 72.7%, up on all 7 sessions, but characters after the LM only go from 93.0% to 93.4%, under the noise level. Scored on the same lines it was trained on, the right key reaches 82%. That figure only measures how well the network learned to copy the LM's output. It costs a second training per session, so it is not part of the pipeline.
+
+The same caveats hold: 42 prose lines (1 point is about 24 characters), one sitting. The accelerometer-only 41.9% and the paper-style 94.0% further up still use the release decoder.
 
 ### What these numbers assume
 
@@ -93,7 +115,7 @@ They measure how well the vibration identifies a keystroke. This is a long way f
 - An attacker gets the same timing without any permission from `HIDIdleTime`, the method [BRUTUS](https://arxiv.org/abs/2609.21569) uses. It is an `IOHIDSystem` registry value, readable by any process, that resets on each key press. The `kt-hidtime` helper reads it about 400,000 times a second and uses `CGEventSourceSecondsSinceLastEventType` to drop trackpad and mouse events. It calls no Input Monitoring or Accessibility API, so there is no prompt and nothing appears in Privacy & Security. Typing 317 keys with both running ([`scripts/compare_onsets.py`](scripts/compare_onsets.py)), it found 99.7% of the key presses with 99.7% precision, 84% of them within 1 ms of the keyboard's time and 95% within 2.85 ms (worst 4.4 ms). On this Mac, releasing a key almost never resets the counter, so every non-pointer reset is counted as a key-down.
 - That timing match is why these numbers should hold with no permission, but it has not yet been measured end to end with `HIDIdleTime` timing. `keytremor record` now saves `hid.csv` beside the keyboard ground truth, and [`scripts/hid_timing.py`](scripts/hid_timing.py) scores it. `keytremor play --hid-timing` uses this timing in the game.
 - With keyboard timing, the language model knows how many keys were pressed and where each line ended (Enter is cut at the real key). It is not told where the spaces are. It decodes those itself, and backspaces too.
-- The character numbers (87.9% at release, 91.5% after the update) come from 42 prose lines, about 2,400 characters, which is small. Per-surface right-key rates with the gyroscope are 70.8% on a desk, 70.0% on a lap and 53.5% on a towel.
+- The character numbers (87.9% at release, 91.5% after the first update, 93.0% after the second) come from 42 prose lines, about 2,400 characters, which is small. Per-surface right-key rates with the gyroscope are 70.8% on a desk, 70.0% on a lap and 53.5% on a towel.
 
 ### Checking the gyroscope
 

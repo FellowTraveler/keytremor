@@ -11,7 +11,8 @@ keystroke yields exactly one character.
 
 Measured on the 7 gyro sessions (leave one session out, rescnn+aug, 3 seeds): character accuracy
 after the LM 87.9% with wordbeam, 89.2% with this decoder; with AdaBN (models/adapt.py) 90.2% and
-91.5%. Shipped constants, nothing tuned on these sessions.
+91.5%. With the larger word list of 2026-12-16 (scripts/gutenberg.py): 91.0%, and 93.0% with AdaBN.
+Shipped constants, nothing tuned on these sessions.
 """
 
 from __future__ import annotations
@@ -37,7 +38,10 @@ def candidates(logp: np.ndarray, lex: wb.Lexicon) -> dict[tuple[int, int], list[
         starts = m - n + 1
         if n in lex.idx:
             emit = sum(letters[k:k + starts][:, lex.idx[n][:, k]] for k in range(n))  # (starts, V_n)
-            best = np.argsort(-(emit + klm.LM_WEIGHT * lex.prior[n][None, :]), axis=1)[:, :TOPK]
+            score, k = emit + klm.LM_WEIGHT * lex.prior[n][None, :], min(TOPK, len(lex.words[n]))
+            # partition, then sort only the k kept: a full sort of ~10k words per span dominated
+            part = np.argpartition(-score, k - 1, axis=1)[:, :k]
+            best = np.take_along_axis(part, np.argsort(-np.take_along_axis(score, part, 1), axis=1), 1)
         for i in range(starts):
             oov = "".join(chr(97 + c) for c in top[i:i + n])
             cand = [(float(letters[np.arange(i, i + n), top[i:i + n]].sum()), oov, False)]

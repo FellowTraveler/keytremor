@@ -6,11 +6,11 @@ Witten-Bell interpolation with the unigram of corpus/words.txt:
 
 c(v, w) is the pair count, c(v) the count of pairs starting with v, T(v) how many different words
 follow v. A previous word never seen in a pair, or none (line start, after a period), gives P(w).
-The result is mixed half and half with P(w) once more (MIX): ten novels miss most real pairs, and
+The result is mixed half and half with P(w) once more (MIX): a few books miss most real pairs, and
 an unseen pair after a common word costs so much that the decoder would merge two words into one
 to dodge it ("to be self" → "to herself"). The mix caps that cost at log 2.
 Listed words still share probability with out-of-list words exactly like lm.LM.word_logp.
-The pairs come from public-domain novels (scripts/build_bigrams.py), never from the typing corpus.
+The pairs come from public-domain books (scripts/build_bigrams.py), never from the typing corpus.
 """
 
 from __future__ import annotations

@@ -17,7 +17,11 @@ word accuracy and CER are never scored on v2 lines: `scripts/record_attack.sh` e
 session with a few v1 prose lines and eval scores words only on those. The coverage numbers
 (class shares, rare-letter neighbours) are generated into `reports/attack.md`.
 
-`words.txt` (LM word list with counts, used by `keytremor.lm` and `keytremor.wordbeam`) is built
-from public-domain Project Gutenberg books (Alice's Adventures in Wonderland, The Adventures of
-Tom Sawyer, Frankenstein, A Tale of Two Cities; see its header). It is never built from `v1.txt`,
-so the decoder does not see the test text.
+`words.txt` (LM word list with counts, used by `keytremor.lm` and `keytremor.wordbeam`) and
+`bigrams.txt` (word pairs, `keytremor.bigram`) are built from public-domain Project Gutenberg books:
+the English books of Gutenberg's own top-100 list (2026-12-15), see `scripts/gutenberg.py` and the
+file headers. They are never built from `v1.txt`, and any book that shares 6 words in a row with
+`v1.txt` is dropped before counting (the list holds Lincoln's collected papers, which contain the
+Gettysburg Address, and books quoting the Declaration of Independence), so the decoder does not see
+the test text. Until 2026-12-16 both came from 10 novels; `v2.txt` was generated from that earlier
+word list and stays as it is.

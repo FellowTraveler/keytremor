@@ -5,19 +5,23 @@ over the keystrokes; when a word is closed (space, comma, period or end of line)
 character score is replaced by a word score: unigram frequency from corpus/words.txt mixed with
 the character model, so unknown words are allowed but cost more. The default decoder
 (keytremor/bigrambeam.py) also conditions each word on the previous one (corpus/bigrams.txt). The
-word list and pairs come from public-domain novels (scripts/build_words.py, build_bigrams.py),
+word list and pairs come from public-domain books (scripts/build_words.py, build_bigrams.py),
 never from the typing corpus.
 
 Decoded ⌫ erases the previous keystroke and decoded ⏎ types nothing, both taken from the
 classifier's top guess, before the search. Every surviving keystroke yields exactly one
-character: the LM can re-rank a key's candidates but never adds or drops keystrokes.
+character: the LM can re-rank a key's candidates but never adds or drops keystrokes. Deciding ⌫/⏎
+softly is not worth it: given the true ⌫/⏎ positions, character accuracy rises by only 0.3 points
+(0.7 with AdaBN) on the 7 gyro sessions.
 LM_WEIGHT and UNIFORM were set on simulated classifier noise over corpus text (tests/test_lm.py
 checks the clean case only). TEMPERATURE flattens the classifier's probabilities (p^(1/T),
 renormalised) before the search only; the confidences decode_conf returns stay the classifier's own.
 It stays at 1. Measured on the 7 gyro sessions (leave one session out, rescnn+aug, word-pair
-decoder): T = 2 lifts character accuracy from 89.2% to 90.4% without AdaBN, but nothing with AdaBN
-(91.5% vs 91.4%), and it lets the LM overwrite out-of-list words typed with 0.98 confidence
-("zebras" → "he was"): names and passwords are exactly those words.
+decoder, 10-novel word list): T = 2 lifts character accuracy from 89.2% to 90.4% without AdaBN,
+but nothing with AdaBN (91.5% vs 91.4%), and it lets the LM overwrite out-of-list words typed
+with 0.98 confidence ("zebras" → "he was"): names and passwords are exactly those words.
+LM_WEIGHT = 1.0 does the same and is not used either (leave-one-session-out pick: +0.7 points with
+AdaBN and the 2026-12-16 word list, under the noise of 42 lines).
 
     decode(probas (n, 31)) -> str                       eval.py and live.py use this
         (word-pair decoder, keytremor/bigrambeam.py)
@@ -54,6 +58,7 @@ UNIFORM = 0.05  # share of the character model spread evenly: no letter is ever 
 FLOOR = 1e-3  # lowest probability given to any classifier output
 BEAM, CANDIDATES, LM_WEIGHT = 64, 10, 0.7
 TEMPERATURE = 1.0
+WORD_CACHE = 1 << 18  # CharLM.word_logp results kept
 
 
 class CharLM:
@@ -71,6 +76,9 @@ class CharLM:
         self.total = {h: sum(d.values()) for h, d in self.next.items()}
         self.vocab = len(LETTERS) + 1
         self.logp = lru_cache(maxsize=None)(self._logp)
+        # the word-pair decoder asks for the same word under every previous word; bounded so a
+        # long live session cannot grow it without limit
+        self.word_logp = lru_cache(maxsize=WORD_CACHE)(self._word_logp)
 
     def _prob(self, hist: str, c: str) -> float:
         if hist == "":
@@ -87,7 +95,7 @@ class CharLM:
         hist = ("^" * (self.order - 1) + hist)[-(self.order - 1):]
         return math.log((1 - UNIFORM) * self._prob(hist, c) + UNIFORM / self.vocab)
 
-    def word_logp(self, word: str) -> float:
+    def _word_logp(self, word: str) -> float:
         return sum(self.logp(word[:i], c) for i, c in enumerate(word + END))
 
 

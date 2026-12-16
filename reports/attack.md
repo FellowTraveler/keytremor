@@ -4,7 +4,7 @@ Generated 2026-11-26T04:17:18+00:00 by `scripts/report_attack.py` from `results/
 Machine: Mac17,3, macOS 26.6.2. Windows: 20 ms before to 110 ms after each key-down, resampled to 800 Hz, high-passed at 20 Hz.
 
 
-**In plain words.** An attacker who already has a recording of this typist (other sessions, same laptop) and listens to the accelerometer during a new session guesses the right key 33.4% of the time (the right key is in its top 3 guesses 58.3% of the time; guessing blindly gives 3.2%). After the language model, 22.3% of whole words come out right and the character error rate is 58.1%. Balanced accuracy by surface: desk 18.4%, lap 38.7%, towel 21.6%. With the gyroscope as well (the 7 sessions that recorded it, same strict hold-out), top-1 is 67.8%, 73.1% of words come out right and character accuracy after the LM is 89.2%. On the easier paper-style split (the test session is also in training), per-key top-1 reaches 76.8% and character accuracy after the LM 94.0%; that is not the headline (see below).
+**In plain words.** An attacker who already has a recording of this typist (other sessions, same laptop) and listens to the accelerometer during a new session guesses the right key 33.4% of the time (the right key is in its top 3 guesses 58.3% of the time; guessing blindly gives 3.2%). After the language model, 22.3% of whole words come out right and the character error rate is 58.1%. Balanced accuracy by surface: desk 18.4%, lap 38.7%, towel 21.6%. With the gyroscope as well (the 7 sessions that recorded it, same strict hold-out), top-1 is 67.8%, 76.7% of words come out right and character accuracy after the LM is 91.0%. On the easier paper-style split (the test session is also in training), per-key top-1 reaches 76.8% and character accuracy after the LM 94.0%; that is not the headline (see below).
 
 ## Baseline vs best
 
@@ -66,13 +66,13 @@ Chosen per fold: owner/atk-20261125-014915-desk → rescnn+aug, owner/atk-202611
 
 ## Gyroscope ablation
 
-Model `rescnn+aug`, 3-seed ensemble, leave-one-session-out over the sessions that recorded the gyroscope; every arm uses the same folds, seeds and keystrokes. Generated 2026-12-15T21:39:12+00:00.
+Model `rescnn+aug`, 3-seed ensemble, leave-one-session-out over the sessions that recorded the gyroscope; every arm uses the same folds, seeds and keystrokes. Generated 2026-12-16T00:05:28+00:00.
 
 | setup | sessions | keystrokes | channels | top-1 | top-3 | balanced | words (LM) | char acc (LM) |
 |---|---|---|---|---|---|---|---|---|
-| accel | 7 | 8212 | 3 | 38.7% | 64.1% | 32.2% | 38.8% | 57.5% |
-| accel+gyro | 7 | 8212 | 6 | 67.8% | 88.4% | 61.4% | 73.1% | 89.2% |
-| accel+gyro+adabn | 7 | 8212 | 6 | 70.2% | 90.3% | 64.1% | 78.7% | 91.5% |
+| accel | 7 | 8212 | 3 | 38.7% | 64.1% | 32.2% | 41.0% | 58.7% |
+| accel+gyro | 7 | 8212 | 6 | 67.8% | 88.4% | 61.4% | 76.7% | 91.0% |
+| accel+gyro+adabn | 7 | 8212 | 6 | 70.2% | 90.3% | 64.1% | 81.8% | 93.0% |
 
 Adding the gyroscope changes balanced accuracy by +29.2 points.
 

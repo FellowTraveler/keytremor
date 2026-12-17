@@ -102,7 +102,9 @@ func findDevice(usage: Int) -> io_service_t? {
 
 func hex(_ kr: Int32) -> String { String(format: "0x%08x", UInt32(bitPattern: kr)) }
 
-func probe() -> Int32 {
+func probe(usage wanted: Int) -> Int32 {
+    // The sensor asked for, so --gyro probes the gyro and not the accel.
+    let name = wanted == kUsageGyro ? "gyro" : "accel"
     print("uid=\(getuid())")
     for svc in services("AppleSPUHIDDevice") {
         let page = intProp(svc, "PrimaryUsagePage") ?? -1
@@ -112,15 +114,15 @@ func probe() -> Int32 {
     }
     let wake = wakeDrivers()
     print("wake_drivers set_property results=\(wake.map(hex))")
-    guard let svc = findDevice(usage: kUsageAccel) else {
-        print("accel=not_found"); return 1
+    guard let svc = findDevice(usage: wanted) else {
+        print("\(name)=not_found"); return 1
     }
     defer { IOObjectRelease(svc) }
     guard let dev = IOHIDDeviceCreate(kCFAllocatorDefault, svc) else {
-        print("accel=found create=failed"); return 1
+        print("\(name)=found create=failed"); return 1
     }
     let kr = IOHIDDeviceOpen(dev, IOOptionBits(kIOHIDOptionsTypeNone))
-    print("accel=found open=\(kr == kIOReturnSuccess ? "ok" : "failed") kr=\(hex(kr))")
+    print("\(name)=found open=\(kr == kIOReturnSuccess ? "ok" : "failed") kr=\(hex(kr))")
     if kr == kIOReturnSuccess { IOHIDDeviceClose(dev, IOOptionBits(kIOHIDOptionsTypeNone)) }
     return kr == kIOReturnSuccess ? 0 : 2
 }
@@ -185,4 +187,4 @@ func stream(_ o: Options) -> Int32 {
 signal(SIGPIPE, SIG_DFL)
 mach_timebase_info(&timebase)
 let opts = parseOptions()
-exit(opts.probe ? probe() : stream(opts))
+exit(opts.probe ? probe(usage: opts.usage) : stream(opts))
